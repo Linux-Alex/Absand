@@ -173,10 +173,19 @@ add_executable(Absand
     ${CORE_HEADERS}
 )
 
+qt_add_resources(Absand "absand_icons"
+    PREFIX "/"
+    BASE "${CMAKE_CURRENT_SOURCE_DIR}/assets"
+    FILES assets/icons/absand.png
+)
+
 # Without the GUI subsystem Windows starts Absand with a console window next to
 # the main window. Diagnostics are written to the log file installed in main.cpp.
 # Qt6::EntryPoint supplies the WinMain shim for a plain main() on MinGW.
 if(WIN32)
+    enable_language(RC)
+    configure_file(assets/icons/absand.rc.in absand-icon.rc @ONLY)
+    target_sources(Absand PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/absand-icon.rc")
     set_target_properties(Absand PROPERTIES WIN32_EXECUTABLE TRUE)
     if(TARGET Qt6::EntryPoint)
         target_link_libraries(Absand PRIVATE Qt6::EntryPoint)
@@ -200,6 +209,10 @@ if(ABSAND_USE_KIRIGAMI)
         src/qml/SchemaForm.qml
         src/qml/SettingsPage.qml
         src/qml/ArchiveBrowserPage.qml
+        src/qml/WorkspacePage.qml
+        src/qml/ActionButton.qml
+        src/qml/ChoiceField.qml
+        src/qml/InputField.qml
     )
     foreach(_absand_qml IN LISTS ABSAND_QML_FILES)
         get_filename_component(_absand_qml_name "${_absand_qml}" NAME)
@@ -453,7 +466,7 @@ if(UNIX AND NOT APPLE)
     file(APPEND "${DESKTOP_FILE}" "X-KDE-StartupNotify=true\n\n")
     file(APPEND "${DESKTOP_FILE}" "[Desktop Action sendWithAbsand]\n")
     file(APPEND "${DESKTOP_FILE}" "Name=Send with Absand\n")
-    file(APPEND "${DESKTOP_FILE}" "Icon=archive-encrypted\n")
+    file(APPEND "${DESKTOP_FILE}" "Icon=absand\n")
     file(APPEND "${DESKTOP_FILE}" "Exec=Absand %F\n")
 
     install(FILES "${DESKTOP_FILE}"
@@ -469,6 +482,7 @@ if(UNIX AND NOT APPLE)
     install(FILES "${APP_DESKTOP_FILE}"
         DESTINATION "share/applications"
     )
+    install(FILES assets/icons/absand.png DESTINATION "share/icons/hicolor/256x256/apps")
 endif()
 
 # ============================================

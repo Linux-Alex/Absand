@@ -810,7 +810,9 @@ private slots:
         QVERIFY(backend.resultVisible());
         QVERIFY(backend.resultDetails().contains("dispatch.zip"));
         QVERIFY(backend.resultShareLink().isEmpty());
+        const QString deliveredPassword = backend.password();
         backend.dismissResult();
+        QVERIFY(backend.password() != deliveredPassword);
 
         backend.setPassword("a different password");
         QVERIFY(!backend.startArchive());

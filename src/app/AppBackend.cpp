@@ -18,8 +18,8 @@
 #define ABSAND_VERSION "0.0.0"
 #endif
 #include <QDateTime>
+#include <QDesktopServices>
 #include <QDir>
-#include <QDirIterator>
 #include <QEventLoop>
 #include <QFileInfo>
 #include <QGuiApplication>
@@ -119,25 +119,6 @@ QString sanitizeBaseName(QString name)
     return name.isEmpty() ? QStringLiteral("absand") : name;
 }
 
-qint64 pathSize(const QString& path)
-{
-    const QFileInfo info(path);
-    if (info.isFile()) {
-        return info.size();
-    }
-    if (!info.isDir()) {
-        return 0;
-    }
-
-    qint64 total = 0;
-    QDirIterator it(path, QDir::Files | QDir::Hidden | QDir::NoSymLinks, QDirIterator::Subdirectories);
-    while (it.hasNext()) {
-        it.next();
-        total += it.fileInfo().size();
-    }
-    return total;
-}
-
 QStringList defaultLanguages()
 {
     return { QStringLiteral("English"), QStringLiteral("Slovenian") };
@@ -205,14 +186,21 @@ QString AppBackend::inputSummary() const
     if (inputCount() == 0) {
         return tr("No files selected. Add files or folders to archive.");
     }
-    return tr("%n item(s) selected", nullptr, inputCount());
+    return tr("%n selected", nullptr, inputCount());
 }
 
 QString AppBackend::totalSizeText() const
 {
+    if (inputCount() == 0) {
+        return {};
+    }
     qint64 total = 0;
     for (const QString& path : files()) {
-        total += pathSize(path);
+        const QFileInfo info(path);
+        if (!info.isFile()) {
+            return {};
+        }
+        total += info.size();
     }
     return tr("Total size: %1").arg(formatSize(total));
 }
@@ -371,6 +359,7 @@ void AppBackend::setPassword(const QString& password)
         return;
     }
     m_password = password;
+    m_generatedPassword = false;
     emit passwordChanged();
 }
 
@@ -388,6 +377,7 @@ void AppBackend::generatePassword()
         generated.append(charset.at(QRandomGenerator::system()->bounded(static_cast<int>(charset.size()))));
     }
     m_password = generated;
+    m_generatedPassword = true;
     emit passwordChanged();
 }
 
@@ -407,6 +397,13 @@ void AppBackend::copyShareLink()
     }
     QGuiApplication::clipboard()->setText(m_resultShareLink);
     setStatus(tr("Download link copied to clipboard."));
+}
+
+void AppBackend::openResultFolder()
+{
+    if (!m_resultPath.isEmpty()) {
+        QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(m_resultPath).absolutePath()));
+    }
 }
 
 // --------------------------------------------------------------- output paths
@@ -717,7 +714,7 @@ QVariantList AppBackend::channels() const
     // Entry 0 is "Do not send", so the combo box can stay a plain list.
     QVariantList list;
     QVariantMap none;
-    none.insert(QStringLiteral("name"), tr("Do not send"));
+    none.insert(QStringLiteral("name"), tr("Share password manually"));
     none.insert(QStringLiteral("key"), QString());
     list.append(none);
 
@@ -760,7 +757,7 @@ void AppBackend::setChannelIndex(int index)
 QString AppBackend::channelName() const
 {
     SendPluginInterface* plugin = currentChannel();
-    return plugin ? plugin->name() : tr("Do not send");
+    return plugin ? plugin->name() : tr("Share password manually");
 }
 
 QStringList AppBackend::channelProfiles() const
@@ -999,6 +996,10 @@ void AppBackend::dismissResult()
     }
     m_resultVisible = false;
     emit resultChanged();
+
+    if (m_resultHasPassword && m_generatedPassword) {
+        generatePassword();
+    }
 }
 
 void AppBackend::openArchiveBrowser()
@@ -1015,13 +1016,15 @@ void AppBackend::buildResult(bool transferSucceeded,
     const QFileInfo archiveInfo(archivePath);
 
     QStringList details;
-    details << archiveInfo.fileName();
+    details << archiveInfo.absoluteFilePath();
     details << tr("Size: %1").arg(formatSize(archiveInfo.size()));
 
     QStringList problems;
     if (DestinationPluginInterface* destination = currentDestination()) {
         if (transferSucceeded) {
-            details << tr("Transferred with the %1 destination.").arg(destination->name());
+            if (destination->configKey() != QStringLiteral("local_folder")) {
+                details << tr("Transferred with the %1 destination.").arg(destination->name());
+            }
         } else {
             problems << tr("Transfer failed — %1").arg(transferError);
         }
@@ -1047,6 +1050,7 @@ void AppBackend::buildResult(bool transferSucceeded,
     m_resultProblems = problems.join(QLatin1Char('\n'));
     m_resultTitle = problems.isEmpty() ? tr("Archive created") : tr("Archive created with problems");
     m_resultShareLink = shareLink;
+    m_resultPath = archivePath;
     m_resultHasPassword = hasPassword;
     m_resultVisible = true;
     emit resultChanged();
@@ -1158,8 +1162,6 @@ bool AppBackend::startArchive()
             }
         }
     }
-
-    m_lastShareLink = shareLink;
 
     // ---- password delivery (only for an archive that really arrived)
     QString deliveryError;

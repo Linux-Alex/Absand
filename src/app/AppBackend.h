@@ -178,6 +178,7 @@ public:
     Q_INVOKABLE void generatePassword();
     Q_INVOKABLE void copyPassword();
     Q_INVOKABLE void copyShareLink();
+    Q_INVOKABLE void openResultFolder();
     Q_INVOKABLE void dismissResult();
     Q_INVOKABLE void openArchiveBrowser();
     Q_INVOKABLE void chooseArchiveFormat(int index);
@@ -248,6 +249,7 @@ private:
     int m_encryptionMethodIndex = 0;
     bool m_encrypt = false;
     QString m_password;
+    bool m_generatedPassword = false;
     QString m_destinationFolder;
     QString m_outputFileName;
     QString m_generatedOutputFileName;
@@ -257,7 +259,6 @@ private:
     int m_channelIndex = -1;
     QString m_channelProfile;
     QString m_channelRecipientOverride;
-    QString m_lastShareLink;
 
     bool m_busy = false;
     int m_progress = 0;
@@ -268,6 +269,7 @@ private:
     QString m_resultDetails;
     QString m_resultProblems;
     QString m_resultShareLink;
+    QString m_resultPath;
     bool m_resultHasPassword = false;
 
     QVariantMap m_lastDestinationConfig;

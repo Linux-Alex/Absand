@@ -168,6 +168,26 @@
         <source>At least one profile has to stay.</source>
         <translation>At least one profile has to stay.</translation>
     </message>
+    <message numerus="yes">
+        <source>%n selected</source>
+        <translation>
+            <numerusform />
+            <numerusform>Izbran je %n element</numerusform>
+            <numerusform>Izbrana sta %n elementa</numerusform>
+            <numerusform>Izbrani so %n elementi</numerusform>
+            <numerusform>Izbranih je %n elementov</numerusform>
+            <numerusform>%n selected</numerusform>
+            <numerusform>%n selected</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Share password manually</source>
+        <translation>Share password manually</translation>
+    </message>
+    <message>
+        <source>Enter a file name without folder separators.</source>
+        <translation>Enter a file name without folder separators.</translation>
+    </message>
 </context>
 <context>
     <name>ArchiveBrowser</name>
@@ -678,6 +698,14 @@
         <location filename="../src/qml/ArchiveBrowserPage.qml" line="285"/>
         <source>No matching entries.</source>
         <translation>No matching entries.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>Unlock</source>
+        <translation>Unlock</translation>
     </message>
 </context>
 <context>
@@ -1396,6 +1424,98 @@
         <source>Close</source>
         <translation>Close</translation>
     </message>
+    <message>
+        <source>Prepare</source>
+        <translation>Prepare</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Settings</translation>
+    </message>
+    <message>
+        <source>Prepare a delivery</source>
+        <translation>Prepare a delivery</translation>
+    </message>
+    <message>
+        <source>Package your files, then share the archive password through a separate channel.</source>
+        <translation>Package your files, then share the archive password through a separate channel.</translation>
+    </message>
+    <message>
+        <source>Release to add</source>
+        <translation>Release to add</translation>
+    </message>
+    <message>
+        <source>Or use the buttons below.</source>
+        <translation>Or use the buttons below.</translation>
+    </message>
+    <message>
+        <source>Remove %1</source>
+        <translation>Remove %1</translation>
+    </message>
+    <message>
+        <source>Archive protection</source>
+        <translation>Archive protection</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Hide</translation>
+    </message>
+    <message>
+        <source>Archive destination</source>
+        <translation>Archive destination</translation>
+    </message>
+    <message>
+        <source>Save folder</source>
+        <translation>Save folder</translation>
+    </message>
+    <message>
+        <source>Local copy folder</source>
+        <translation>Local copy folder</translation>
+    </message>
+    <message>
+        <source>Archive name</source>
+        <translation>Archive name</translation>
+    </message>
+    <message>
+        <source>Separate password delivery</source>
+        <translation>Separate password delivery</translation>
+    </message>
+    <message>
+        <source>Choose a different channel from the one carrying the archive.</source>
+        <translation>Choose a different channel from the one carrying the archive.</translation>
+    </message>
+    <message>
+        <source>Turn on archive encryption to choose a password channel.</source>
+        <translation>Turn on archive encryption to choose a password channel.</translation>
+    </message>
+    <message>
+        <source>Password channel</source>
+        <translation>Password channel</translation>
+    </message>
+    <message>
+        <source>Encryption on  ·  %1</source>
+        <translation>Encryption on  ·  %1</translation>
+    </message>
+    <message>
+        <source>Share password manually</source>
+        <translation>Share password manually</translation>
+    </message>
+    <message>
+        <source>Encryption off</source>
+        <translation>Encryption off</translation>
+    </message>
+    <message>
+        <source>Working...</source>
+        <translation>Working...</translation>
+    </message>
+    <message>
+        <source>Add files or folders first.</source>
+        <translation>Add files or folders first.</translation>
+    </message>
+    <message>
+        <source>Open save folder</source>
+        <translation>Open save folder</translation>
+    </message>
 </context>
 <context>
     <name>MainDialog</name>
@@ -1872,6 +1992,10 @@ Check that the destination folder is writable and that the input files are still
         <location filename="../src/ui/MainDialog.cpp" line="968"/>
         <source>%1: %2</source>
         <translation>%1: %2</translation>
+    </message>
+    <message>
+        <source>Select ZIP or 7z to create an encrypted archive.</source>
+        <translation>Select ZIP or 7z to create an encrypted archive.</translation>
     </message>
 </context>
 <context>
@@ -2541,6 +2665,14 @@ Check that the destination folder is writable and that the input files are still
         <source>Delete the profile &quot;%1&quot;?</source>
         <translation>Delete the profile &quot;%1&quot;?</translation>
     </message>
+    <message>
+        <source>Channel</source>
+        <translation>Channel</translation>
+    </message>
+    <message>
+        <source>Destination</source>
+        <translation>Destination</translation>
+    </message>
 </context>
 <context>
     <name>SmsPlugin</name>
@@ -3020,5 +3152,37 @@ Check that the destination folder is writable and that the input files are still
         <source>Send the password to Slack, Google Chat, Mattermost, Gotify, or any custom webhook</source>
         <translation>Send the password to Slack, Google Chat, Mattermost, Gotify, or any custom webhook</translation>
     </message>
+</context>
+<context>
+    <name>ArchiveOutput</name>
+    <message>
+        <source>A file already exists at %1. Choose another archive name.</source>
+        <translation>A file already exists at %1. Choose another archive name.</translation>
+    </message>
+    <message>
+        <source>The input no longer exists: %1</source>
+        <translation>The input no longer exists: %1</translation>
+    </message>
+    <message>
+        <source>Choose a save folder outside the folders you are archiving.</source>
+        <translation>Choose a save folder outside the folders you are archiving.</translation>
+    </message>
+    <message>
+        <source>Could not create the save folder %1.</source>
+        <translation>Could not create the save folder %1.</translation>
+    </message>
+    <message>
+        <source>Could not write to the save folder %1.</source>
+        <translation>Could not write to the save folder %1.</translation>
+    </message>
+    <message>
+        <source>The archive could not be created. Check that the input files are readable.</source>
+        <translation>The archive could not be created. Check that the input files are readable.</translation>
+    </message>
+    <message>
+        <source>Could not save the archive to %1.</source>
+        <translation>Could not save the archive to %1.</translation>
+    </message>
+
 </context>
 </TS>

@@ -14,5 +14,5 @@ Name[en]=Send with Absand
 Name[de]=Mit Absand senden
 Name[fr]=Envoyer avec Absand
 Name[es]=Enviar con Absand
-Icon=archive-encrypted
+Icon=absand
 Exec=@CMAKE_INSTALL_PREFIX@/bin/Absand %F

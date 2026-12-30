@@ -4,16 +4,16 @@ import QtQuick
 import QtQuick.Controls as QQC
 import QtQuick.Dialogs
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
 
-Kirigami.ScrollablePage {
+WorkspacePage {
     id: page
 
-    title: qsTr("Archive browser")
+    objectName: "archiveBrowser"
 
     // Paths of the entries the user ticked.
     property var selectedPaths: []
     property string message: ""
+    property string pendingArchive: ""
 
     function togglePath(path) {
         var list = page.selectedPaths.slice();
@@ -34,44 +34,33 @@ Kirigami.ScrollablePage {
         page.selectedPaths = [];
     }
 
-    /// Opens an archive and only asks for a password when the file needs one.
     function openPath(path) {
-        page.message = "";
         page.clearSelection();
-
-        const error = Browser.openArchive(path, "");
-        if (error.length > 0) {
-            if (Browser.passwordRequired) {
-                page.askPassword(path);
-            } else {
-                page.message = error;
-            }
-            return;
-        }
-
-        // Archives with encrypted entries list fine, but need the password for
-        // extracting, so ask right away instead of failing later.
-        if (Browser.passwordRequired) {
-            page.askPassword(Browser.archivePath);
-        }
+        page.pendingArchive = "";
+        page.message = Browser.openArchive(path, "");
+        if (Browser.passwordRequired)
+            page.askPassword(path);
     }
 
     function askPassword(path) {
-        passwordDialog.targetPath = path;
-        passwordField.text = "";
+        page.pendingArchive = path;
+        passwordDialog.errorText = "";
+        passwordField.clear();
         passwordDialog.open();
     }
 
-    function applyPassword(path, password) {
-        const error = Browser.openArchive(path, password);
-        if (error.length > 0) {
-            page.message = error;
-            if (Browser.passwordRequired) {
-                page.askPassword(path);
-            }
-            return;
+    function applyPassword() {
+        const error = Browser.openArchive(page.pendingArchive, passwordField.text);
+        passwordField.clear();
+        if (error.length) {
+            passwordDialog.errorText = error;
+            passwordField.forceActiveFocus();
+        } else {
+            page.message = "";
+            page.pendingArchive = "";
+            page.clearSelection();
+            passwordDialog.close();
         }
-        page.clearSelection();
     }
 
     FileDialog {
@@ -102,16 +91,27 @@ Kirigami.ScrollablePage {
 
     QQC.Dialog {
         id: passwordDialog
-        property string targetPath: ""
+        property string errorText: ""
         title: qsTr("Archive password")
         modal: true
         parent: QQC.Overlay.overlay
-        x: parent ? Math.round((parent.width - width) / 2) : 0
-        y: parent ? Math.round((parent.height - height) / 2) : 0
-        width: Kirigami.Units.gridUnit * 26
-        standardButtons: QQC.Dialog.Ok | QQC.Dialog.Cancel
+        anchors.centerIn: parent
+        width: Math.min(parent.width - 48, 440)
+        onOpened: passwordField.forceActiveFocus()
+        onClosed: passwordField.clear()
 
-        onAccepted: page.applyPassword(passwordDialog.targetPath, passwordField.text)
+        footer: QQC.DialogButtonBox {
+            ActionButton {
+                text: qsTr("Cancel")
+                onClicked: passwordDialog.close()
+            }
+            ActionButton {
+                text: qsTr("Unlock")
+                highlighted: true
+                enabled: passwordField.length > 0
+                onClicked: page.applyPassword()
+            }
+        }
 
         contentItem: ColumnLayout {
             QQC.Label {
@@ -119,112 +119,92 @@ Kirigami.ScrollablePage {
                 wrapMode: Text.WordWrap
                 text: qsTr("This archive is encrypted. Enter its password.")
             }
-            QQC.TextField {
+            InputField {
                 id: passwordField
                 Layout.fillWidth: true
                 echoMode: TextInput.Password
                 placeholderText: qsTr("Password")
-                onAccepted: passwordDialog.accept()
+                Accessible.name: qsTr("Password")
+                onAccepted: page.applyPassword()
+            }
+            QQC.Label {
+                Layout.fillWidth: true
+                visible: passwordDialog.errorText.length > 0
+                text: passwordDialog.errorText
+                color: "#9b3228"
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
             }
         }
     }
 
     ColumnLayout {
-        spacing: Kirigami.Units.largeSpacing
+        width: parent.width
+        spacing: 14
 
-        // A real toolbar: icons with readable labels, grouped with separators.
-        QQC.ToolBar {
+        QQC.Label {
             Layout.fillWidth: true
+            text: qsTr("Archive browser")
+            font.family: "serif"
+            font.pixelSize: 32
+        }
 
-            contentItem: RowLayout {
-                spacing: Kirigami.Units.smallSpacing
+        Flow {
+            Layout.fillWidth: true
+            spacing: 6
 
-                QQC.ToolButton {
-                    icon.name: "document-open"
-                    text: qsTr("Open")
-                    display: QQC.AbstractButton.TextBesideIcon
-                    QQC.ToolTip.text: qsTr("Open an archive")
-                    QQC.ToolTip.visible: hovered
-                    onClicked: openDialog.open()
+            ActionButton {
+                text: qsTr("Open archive")
+                highlighted: true
+                onClicked: openDialog.open()
+            }
+            ActionButton {
+                text: qsTr("Add files")
+                enabled: Browser.archiveOpen && !Browser.passwordRequired
+                onClicked: addDialog.open()
+            }
+            ActionButton {
+                text: qsTr("Extract")
+                enabled: page.selectedPaths.length > 0 && !Browser.passwordRequired
+                onClicked: extractDialog.open()
+            }
+            ActionButton {
+                text: qsTr("Copy paths")
+                enabled: page.selectedPaths.length > 0
+                onClicked: Browser.copyPaths(page.selectedPaths)
+            }
+            ActionButton {
+                text: qsTr("Set password")
+                visible: Browser.archiveEncrypted || page.pendingArchive.length > 0
+                onClicked: page.askPassword(page.pendingArchive || Browser.archivePath)
+            }
+            ActionButton {
+                text: qsTr("Refresh")
+                enabled: Browser.archiveOpen
+                onClicked: {
+                    page.message = Browser.refresh();
+                    page.clearSelection();
                 }
-                QQC.ToolButton {
-                    icon.name: "list-add"
-                    text: qsTr("Add files")
-                    display: QQC.AbstractButton.TextBesideIcon
-                    enabled: Browser.archiveOpen
-                    onClicked: addDialog.open()
-                }
-                QQC.ToolButton {
-                    icon.name: "archive-extract"
-                    text: qsTr("Extract")
-                    display: QQC.AbstractButton.TextBesideIcon
-                    enabled: page.selectedPaths.length > 0
-                    onClicked: extractDialog.open()
-                }
-                QQC.ToolButton {
-                    icon.name: "edit-copy"
-                    text: qsTr("Copy paths")
-                    display: QQC.AbstractButton.TextBesideIcon
-                    enabled: page.selectedPaths.length > 0
-                    onClicked: Browser.copyPaths(page.selectedPaths)
-                }
-                QQC.ToolButton {
-                    icon.name: "password-generate"
-                    text: qsTr("Set password")
-                    display: QQC.AbstractButton.TextBesideIcon
-                    visible: Browser.archiveOpen && Browser.archiveEncrypted
-                    onClicked: page.askPassword(Browser.archivePath)
-                }
-
-                QQC.ToolSeparator {}
-
-                QQC.ToolButton {
-                    icon.name: "view-refresh"
-                    text: qsTr("Refresh")
-                    display: QQC.AbstractButton.TextBesideIcon
-                    enabled: Browser.archiveOpen
-                    onClicked: {
-                        page.message = Browser.refresh();
-                        page.clearSelection();
-                    }
-                }
-
-                Item { Layout.fillWidth: true }
             }
         }
 
         RowLayout {
             Layout.fillWidth: true
 
-            QQC.TextField {
+            InputField {
                 Layout.fillWidth: true
                 readOnly: true
                 text: Browser.archivePath
                 placeholderText: qsTr("Open an archive to browse its contents")
             }
-            QQC.TextField {
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 14
+            InputField {
+                Layout.preferredWidth: 156
                 placeholderText: qsTr("Filter")
                 enabled: Browser.archiveOpen
+                text: Browser.filterText
+                Accessible.name: qsTr("Filter")
                 onTextEdited: Browser.filterText = text
             }
-        }
-
-        Kirigami.InlineMessage {
-            Layout.fillWidth: true
-            visible: Browser.archiveOpen && Browser.archiveEncrypted
-            type: Browser.passwordRequired ? Kirigami.MessageType.Warning
-                                          : Kirigami.MessageType.Information
-            text: Browser.passwordRequired
-                  ? qsTr("This archive is encrypted. Set its password to extract files.")
-                  : qsTr("This archive is encrypted.")
-            actions: [
-                Kirigami.Action {
-                    text: qsTr("Set password")
-                    visible: Browser.passwordRequired
-                    onTriggered: page.askPassword(Browser.archivePath)
-                }
-            ]
         }
 
         QQC.Label {
@@ -237,34 +217,32 @@ Kirigami.ScrollablePage {
         ListView {
             id: entryList
             Layout.fillWidth: true
-            Layout.preferredHeight: Kirigami.Units.gridUnit * 16
+            Layout.preferredHeight: Math.max(225, page.height - 230)
             visible: Browser.archiveOpen
             clip: true
             model: Browser.entries
+            QQC.ScrollBar.vertical: QQC.ScrollBar {}
 
             delegate: QQC.ItemDelegate {
                 width: ListView.view.width
                 highlighted: page.isSelected(model.path)
+                onClicked: page.togglePath(model.path)
 
                 contentItem: RowLayout {
-                    spacing: Kirigami.Units.smallSpacing
+                    spacing: 6
 
                     QQC.CheckBox {
                         checked: page.isSelected(model.path)
+                        Accessible.name: model.name
                         onToggled: page.togglePath(model.path)
-                    }
-
-                    Kirigami.Icon {
-                        source: model.isDir ? "folder" : "text-x-generic"
-                        Layout.preferredWidth: Kirigami.Units.iconSizes.small
-                        Layout.preferredHeight: Kirigami.Units.iconSizes.small
                     }
 
                     QQC.Label {
                         Layout.fillWidth: true
                         text: model.name
+                        textFormat: Text.PlainText
                         elide: Text.ElideMiddle
-                        leftPadding: model.depth * Kirigami.Units.gridUnit
+                        leftPadding: model.depth * 14
                     }
 
                     QQC.Label {
@@ -272,6 +250,7 @@ Kirigami.ScrollablePage {
                         opacity: 0.6
                     }
                     QQC.Label {
+                        visible: page.width >= 680
                         text: model.modifiedText
                         opacity: 0.6
                     }
@@ -291,7 +270,7 @@ Kirigami.ScrollablePage {
             visible: page.message.length > 0
             text: page.message
             wrapMode: Text.WordWrap
-            color: Kirigami.Theme.negativeTextColor
+            textFormat: Text.PlainText
         }
 
         Item { Layout.fillHeight: true }

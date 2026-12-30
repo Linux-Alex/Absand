@@ -11,6 +11,7 @@
 #endif
 
 [Setup]
+SetupIconFile=..\..\assets\icons\absand.ico
 AppId={{0FA93FD4-28DB-4D7D-BD35-EF9F4023A61B}
 AppName=Absand
 AppVersion={#AppVersion}

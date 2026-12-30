@@ -168,6 +168,24 @@
         <source>At least one profile has to stay.</source>
         <translation>Ohraniti je treba vsaj en profil.</translation>
     </message>
+    <message numerus="yes">
+        <source>%n selected</source>
+        <translation>
+            <numerusform />
+            <numerusform>Izbran je %n element</numerusform>
+            <numerusform>Izbrana sta %n elementa</numerusform>
+            <numerusform>Izbrani so %n elementi</numerusform>
+            <numerusform>Izbranih je %n elementov</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Share password manually</source>
+        <translation>Geslo posreduj ročno</translation>
+    </message>
+    <message>
+        <source>Enter a file name without folder separators.</source>
+        <translation>Vnesite ime datoteke brez ločil poti.</translation>
+    </message>
 </context>
 <context>
     <name>ArchiveBrowser</name>
@@ -678,6 +696,14 @@
         <location filename="../src/qml/ArchiveBrowserPage.qml" line="285"/>
         <source>No matching entries.</source>
         <translation>Ni ujemajočih se elementov.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Prekliči</translation>
+    </message>
+    <message>
+        <source>Unlock</source>
+        <translation>Odkleni</translation>
     </message>
 </context>
 <context>
@@ -1396,6 +1422,98 @@
         <source>Close</source>
         <translation>Zapri</translation>
     </message>
+    <message>
+        <source>Prepare</source>
+        <translation>Priprava</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Nastavitve</translation>
+    </message>
+    <message>
+        <source>Prepare a delivery</source>
+        <translation>Priprava pošiljke</translation>
+    </message>
+    <message>
+        <source>Package your files, then share the archive password through a separate channel.</source>
+        <translation>Zapakirajte datoteke in nato posredujte geslo za arhiv po ločenem kanalu.</translation>
+    </message>
+    <message>
+        <source>Release to add</source>
+        <translation>Spustite za dodajanje</translation>
+    </message>
+    <message>
+        <source>Or use the buttons below.</source>
+        <translation>Uporabite lahko tudi gumbe spodaj.</translation>
+    </message>
+    <message>
+        <source>Remove %1</source>
+        <translation>Odstrani %1</translation>
+    </message>
+    <message>
+        <source>Archive protection</source>
+        <translation>Zaščita arhiva</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Skrij</translation>
+    </message>
+    <message>
+        <source>Archive destination</source>
+        <translation>Cilj arhiva</translation>
+    </message>
+    <message>
+        <source>Save folder</source>
+        <translation>Ciljna mapa</translation>
+    </message>
+    <message>
+        <source>Local copy folder</source>
+        <translation>Mapa lokalne kopije</translation>
+    </message>
+    <message>
+        <source>Archive name</source>
+        <translation>Ime arhiva</translation>
+    </message>
+    <message>
+        <source>Separate password delivery</source>
+        <translation>Ločeno pošiljanje gesla</translation>
+    </message>
+    <message>
+        <source>Choose a different channel from the one carrying the archive.</source>
+        <translation>Izberite drug kanal od tistega, po katerem boste poslali arhiv.</translation>
+    </message>
+    <message>
+        <source>Turn on archive encryption to choose a password channel.</source>
+        <translation>Vklopite šifriranje arhiva, da lahko izberete kanal za geslo.</translation>
+    </message>
+    <message>
+        <source>Password channel</source>
+        <translation>Kanal za geslo</translation>
+    </message>
+    <message>
+        <source>Encryption on  ·  %1</source>
+        <translation>Šifriranje vklopljeno  ·  %1</translation>
+    </message>
+    <message>
+        <source>Share password manually</source>
+        <translation>Geslo posreduj ročno</translation>
+    </message>
+    <message>
+        <source>Encryption off</source>
+        <translation>Šifriranje izklopljeno</translation>
+    </message>
+    <message>
+        <source>Working...</source>
+        <translation>Obdelava ...</translation>
+    </message>
+    <message>
+        <source>Add files or folders first.</source>
+        <translation>Najprej dodajte datoteke ali mape.</translation>
+    </message>
+    <message>
+        <source>Open save folder</source>
+        <translation>Odpri ciljno mapo</translation>
+    </message>
 </context>
 <context>
     <name>MainDialog</name>
@@ -1872,6 +1990,10 @@ Preverite, ali je v ciljno mapo mogoče pisati in ali so vhodne datoteke še na 
         <location filename="../src/ui/MainDialog.cpp" line="968"/>
         <source>%1: %2</source>
         <translation>%1: %2</translation>
+    </message>
+    <message>
+        <source>Select ZIP or 7z to create an encrypted archive.</source>
+        <translation>Za šifriran arhiv izberite ZIP ali 7z.</translation>
     </message>
 </context>
 <context>
@@ -2541,6 +2663,14 @@ Preverite, ali je v ciljno mapo mogoče pisati in ali so vhodne datoteke še na 
         <source>Delete the profile &quot;%1&quot;?</source>
         <translation>Ali naj se profil »%1« izbriše?</translation>
     </message>
+    <message>
+        <source>Channel</source>
+        <translation>Kanal</translation>
+    </message>
+    <message>
+        <source>Destination</source>
+        <translation>Cilj</translation>
+    </message>
 </context>
 <context>
     <name>SmsPlugin</name>
@@ -3020,5 +3150,37 @@ Preverite, ali je v ciljno mapo mogoče pisati in ali so vhodne datoteke še na 
         <source>Send the password to Slack, Google Chat, Mattermost, Gotify, or any custom webhook</source>
         <translation>Pošlji geslo v Slack, Google Chat, Mattermost, Gotify ali poljubno spletno kljuko po meri</translation>
     </message>
+</context>
+<context>
+    <name>ArchiveOutput</name>
+    <message>
+        <source>A file already exists at %1. Choose another archive name.</source>
+        <translation>Na poti %1 že obstaja datoteka. Izberite drugo ime arhiva.</translation>
+    </message>
+    <message>
+        <source>The input no longer exists: %1</source>
+        <translation>Izbrani element ne obstaja več: %1</translation>
+    </message>
+    <message>
+        <source>Choose a save folder outside the folders you are archiving.</source>
+        <translation>Izberite ciljno mapo zunaj map, ki jih arhivirate.</translation>
+    </message>
+    <message>
+        <source>Could not create the save folder %1.</source>
+        <translation>Ciljne mape %1 ni bilo mogoče ustvariti.</translation>
+    </message>
+    <message>
+        <source>Could not write to the save folder %1.</source>
+        <translation>V ciljno mapo %1 ni bilo mogoče pisati.</translation>
+    </message>
+    <message>
+        <source>The archive could not be created. Check that the input files are readable.</source>
+        <translation>Arhiva ni bilo mogoče ustvariti. Preverite, ali so izbrane datoteke berljive.</translation>
+    </message>
+    <message>
+        <source>Could not save the archive to %1.</source>
+        <translation>Arhiva ni bilo mogoče shraniti na pot %1.</translation>
+    </message>
+
 </context>
 </TS>

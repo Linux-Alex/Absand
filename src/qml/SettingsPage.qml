@@ -3,10 +3,11 @@
 import QtQuick
 import QtQuick.Controls as QQC
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
 
-Kirigami.ScrollablePage {
+WorkspacePage {
     id: page
+    objectName: "settings"
+    property string initialKey: ""
 
     property bool sendMode: true
     property var plugins: []
@@ -16,8 +17,6 @@ Kirigami.ScrollablePage {
     property var values: ({})
     property string message: ""
     property bool messageIsError: false
-
-    title: sendMode ? qsTr("Password delivery settings") : qsTr("Destination settings")
 
     function reload() {
         plugins = Backend.pluginSettings(sendMode);
@@ -42,7 +41,12 @@ Kirigami.ScrollablePage {
         values = Backend.profileValues(sendMode, plugins[pluginIndex].key, profile);
     }
 
-    Component.onCompleted: reload()
+    Component.onCompleted: {
+        const options = Backend.pluginSettings(sendMode);
+        const initialIndex = options.findIndex(option => option.key === initialKey);
+        pluginIndex = Math.max(0, initialIndex);
+        reload();
+    }
 
     function save() {
         if (plugins.length === 0) {
@@ -53,51 +57,46 @@ Kirigami.ScrollablePage {
             page.message = error;
             page.messageIsError = true;
         } else {
+            page.reload();
             page.message = qsTr("Settings saved.");
             page.messageIsError = false;
-            page.reload();
         }
     }
 
     ColumnLayout {
-        spacing: Kirigami.Units.largeSpacing
+        width: parent.width
+        spacing: 14
 
-        QQC.ToolBar {
+        RowLayout {
             Layout.fillWidth: true
-
-            contentItem: RowLayout {
-                spacing: Kirigami.Units.smallSpacing
-
-                QQC.ToolButton {
-                    icon.name: "go-previous"
-                    text: qsTr("Back")
-                    display: QQC.AbstractButton.TextBesideIcon
-                    onClicked: page.applicationWindow.pageStack.pop()
-                }
-                QQC.ToolButton {
-                    icon.name: "document-save"
-                    text: qsTr("Save")
-                    display: QQC.AbstractButton.TextBesideIcon
-                    onClicked: page.save()
-                }
-
-                Item { Layout.fillWidth: true }
+            QQC.Label {
+                Layout.fillWidth: true
+                text: page.sendMode ? qsTr("Password delivery settings") : qsTr("Destination settings")
+                font.family: "serif"
+                font.pixelSize: 32
+                wrapMode: Text.WordWrap
+            }
+            ActionButton {
+                text: qsTr("Save")
+                highlighted: true
+                enabled: page.plugins.length > 0
+                onClicked: page.save()
             }
         }
 
         QQC.Label {
             Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            opacity: 0.75
-            text: sendMode
-                ? qsTr("Configure how the password is delivered. Each channel keeps several profiles, for example one per mail server or recipient.")
-                : qsTr("Configure where the archive is transferred. Each destination keeps several profiles, for example one per server or recipient.")
+            visible: page.message.length > 0
+            color: page.messageIsError ? "#9b3228" : "#365b48"
+            text: page.message
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
         }
 
         RowLayout {
             Layout.fillWidth: true
-            QQC.Label { text: qsTr("Plugin") }
-            QQC.ComboBox {
+            QQC.Label { text: page.sendMode ? qsTr("Channel") : qsTr("Destination") }
+            ChoiceField {
                 Layout.fillWidth: true
                 model: page.plugins
                 textRole: "name"
@@ -112,7 +111,7 @@ Kirigami.ScrollablePage {
         RowLayout {
             Layout.fillWidth: true
             QQC.Label { text: qsTr("Profile") }
-            QQC.ComboBox {
+            ChoiceField {
                 Layout.fillWidth: true
                 model: page.profiles
                 currentIndex: Math.max(0, page.profiles.indexOf(page.profile))
@@ -123,7 +122,7 @@ Kirigami.ScrollablePage {
                     page.message = "";
                 }
             }
-            QQC.Button {
+            ActionButton {
                 text: qsTr("New")
                 icon.name: "list-add"
                 onClicked: {
@@ -131,16 +130,16 @@ Kirigami.ScrollablePage {
                     nameDialog.open();
                 }
             }
-            QQC.Button {
+            ActionButton {
                 text: qsTr("Rename")
                 icon.name: "edit-rename"
-                enabled: page.profiles.length > 1
+                enabled: page.profiles.length > 0
                 onClicked: {
                     nameDialog.renaming = true;
                     nameDialog.open();
                 }
             }
-            QQC.Button {
+            ActionButton {
                 text: qsTr("Delete")
                 icon.name: "edit-delete"
                 enabled: page.profiles.length > 1
@@ -148,7 +147,7 @@ Kirigami.ScrollablePage {
             }
         }
 
-        Kirigami.Separator { Layout.fillWidth: true }
+        QQC.MenuSeparator { Layout.fillWidth: true }
 
         SchemaForm {
             id: form
@@ -156,19 +155,12 @@ Kirigami.ScrollablePage {
             schema: page.plugins.length > 0 ? page.plugins[page.pluginIndex].schema : []
             values: page.values
             onEdited: (key, value) => {
-                var updated = page.values;
-                updated[key] = value;
-                page.values = updated;
+                page.values = Object.assign({}, page.values, { [key]: value });
                 page.message = "";
             }
         }
 
-        Kirigami.InlineMessage {
-            Layout.fillWidth: true
-            visible: page.message.length > 0
-            type: page.messageIsError ? Kirigami.MessageType.Error : Kirigami.MessageType.Positive
-            text: page.message
-        }
+
     }
 
     QQC.Dialog {
@@ -177,9 +169,8 @@ Kirigami.ScrollablePage {
         title: renaming ? qsTr("Rename profile") : qsTr("New profile")
         modal: true
         parent: QQC.Overlay.overlay
-        x: parent ? Math.round((parent.width - width) / 2) : 0
-        y: parent ? Math.round((parent.height - height) / 2) : 0
-        width: Kirigami.Units.gridUnit * 22
+        anchors.centerIn: parent
+        width: Math.min(parent.width - 48, 400)
         standardButtons: QQC.Dialog.Ok | QQC.Dialog.Cancel
 
         onOpened: {
@@ -203,7 +194,7 @@ Kirigami.ScrollablePage {
         }
 
         contentItem: ColumnLayout {
-            QQC.TextField {
+            InputField {
                 id: nameField
                 Layout.fillWidth: true
                 placeholderText: qsTr("Profile name")
@@ -216,9 +207,8 @@ Kirigami.ScrollablePage {
         title: qsTr("Delete profile")
         modal: true
         parent: QQC.Overlay.overlay
-        x: parent ? Math.round((parent.width - width) / 2) : 0
-        y: parent ? Math.round((parent.height - height) / 2) : 0
-        width: Kirigami.Units.gridUnit * 22
+        anchors.centerIn: parent
+        width: Math.min(parent.width - 48, 400)
         standardButtons: QQC.Dialog.Ok | QQC.Dialog.Cancel
 
         onAccepted: {

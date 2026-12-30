@@ -7,6 +7,7 @@
 #include <QEvent>
 #include <QFile>
 #include <QFileInfo>
+#include <QIcon>
 #include <QTranslator>
 
 #include <cstdio>
@@ -17,7 +18,6 @@
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
 #include <QQmlContext>
-#include <QLibraryInfo>
 #include <QQuickStyle>
 
 #include "app/AppBackend.h"
@@ -92,26 +92,6 @@ bool loadLanguage(QApplication& app, QTranslator& translator, const QString& loc
     return false;
 }
 
-#ifdef ABSAND_KIRIGAMI_FRONTEND
-/// True when a QML module (directory form, e.g. "org/kde/desktop") exists in one
-/// of the import directories Qt uses, including the deployment directory.
-bool qmlModuleAvailable(const QString& modulePath)
-{
-    const QString appDir = QCoreApplication::applicationDirPath();
-    const QStringList roots = QStringList{
-        QLibraryInfo::path(QLibraryInfo::QmlImportsPath),
-        QDir(appDir).filePath(QStringLiteral("qml")),
-        appDir,
-    };
-    for (const QString& root : roots) {
-        if (QFileInfo::exists(QDir(root).filePath(modulePath))) {
-            return true;
-        }
-    }
-    return false;
-}
-#endif // ABSAND_KIRIGAMI_FRONTEND
-
 /// Prints the version for "--version" / "-v" and returns true when it handled the call.
 bool handleVersionArgument(const QStringList& arguments)
 {
@@ -152,6 +132,7 @@ int main(int argc, char* argv[])
     app.setApplicationVersion(QStringLiteral(ABSAND_VERSION));
     app.setOrganizationName(QStringLiteral("Absand"));
     app.setDesktopFileName(QStringLiteral("Absand"));
+    app.setWindowIcon(QIcon(QStringLiteral(":/icons/absand.png")));
 
     if (handleVersionArgument(app.arguments())) {
         return 0;
@@ -163,17 +144,11 @@ int main(int argc, char* argv[])
     QTranslator translator;
     loadLanguage(app, translator, UserConfig::language());
 
-    // Prefer the Breeze style (org.kde.desktop from qqc2-desktop-style), but
-    // only when its QML module is installed: requesting a style that is missing
-    // makes every Qt Quick control fail to load. Fusion is the safe default and
-    // also the fallback style.
-    QQuickStyle::setFallbackStyle(QStringLiteral("Fusion"));
-    QQuickStyle::setStyle(qmlModuleAvailable(QStringLiteral("org/kde/desktop"))
-                              ? QStringLiteral("org.kde.desktop")
-                              : QStringLiteral("Fusion"));
+    QQuickStyle::setStyle(QStringLiteral("Fusion"));
 
     AppBackend backend;
     ArchiveBrowser browser;
+    bool qmlWarnings = false;
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty(QStringLiteral("Backend"), &backend);
     engine.rootContext()->setContextProperty(QStringLiteral("Browser"), &browser);
@@ -188,7 +163,12 @@ int main(int argc, char* argv[])
         backend.addFiles(inputPaths);
     }
 
-    engine.loadFromModule("Absand", "Main");
+    const bool selfTest = app.arguments().contains(QStringLiteral("--qml-selftest"));
+    if (selfTest) {
+        QObject::connect(&engine, &QQmlEngine::warnings, &app,
+                         [&qmlWarnings] { qmlWarnings = true; });
+    }
+    engine.load(QUrl(QStringLiteral("qrc:/qt/qml/Absand/Main.qml")));
     if (engine.rootObjects().isEmpty()) {
         qWarning() << "The QML front end could not be loaded.";
         return 1;
@@ -215,7 +195,7 @@ int main(int argc, char* argv[])
     }
 
     // Headless smoke test used by CI: instantiate every QML page once and exit.
-    if (app.arguments().contains(QStringLiteral("--qml-selftest"))) {
+    if (selfTest) {
         bool ok = true;
         const QStringList pages{
             QStringLiteral("qrc:/qt/qml/Absand/ArchiveBrowserPage.qml"),
@@ -240,6 +220,8 @@ int main(int argc, char* argv[])
             }
             delete page;
         }
+        QCoreApplication::processEvents();
+        ok = ok && !qmlWarnings;
         qInfo() << "QML self test" << (ok ? "passed" : "failed");
         return ok ? 0 : 1;
     }
@@ -257,6 +239,8 @@ int main(int argc, char *argv[])
     app.setApplicationName("Absand");
     app.setApplicationVersion(QStringLiteral(ABSAND_VERSION));
     app.setOrganizationName("Absand");
+    app.setDesktopFileName(QStringLiteral("Absand"));
+    app.setWindowIcon(QIcon(QStringLiteral(":/icons/absand.png")));
 
     installFileLogger();
     qInfo() << "Absand" << QCoreApplication::applicationVersion() << "starting";

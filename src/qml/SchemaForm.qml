@@ -4,7 +4,6 @@ import QtQuick
 import QtQuick.Controls as QQC
 import QtQuick.Dialogs
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
 
 /**
  * Renders a plugin configuration schema (the ConfigField list the plugins
@@ -16,11 +15,10 @@ ColumnLayout {
 
     property var schema: []
     property var values: ({})
-    property bool hasRecipientField: false
 
     signal edited(string key, var value)
 
-    spacing: Kirigami.Units.smallSpacing
+    spacing: 7
 
     function valueOf(key, fallback) {
         if (form.values === undefined || form.values === null) {
@@ -50,7 +48,7 @@ ColumnLayout {
         delegate: ColumnLayout {
             id: block
             Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
+            spacing: 7
 
             readonly property var field: modelData
             readonly property string fieldType: field ? field.type : "text"
@@ -81,28 +79,23 @@ ColumnLayout {
                 text: block.field.help
                 opacity: 0.6
                 wrapMode: Text.WordWrap
-                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                font.pointSize: Math.max(9, Qt.application.font.pointSize - 1)
             }
 
             // Choice
-            QQC.ComboBox {
+            ChoiceField {
                 Layout.fillWidth: true
                 visible: block.fieldType === "choice"
-                model: block.field.choices
+                model: block.field.choices.map((value, index) => ({
+                    value: value,
+                    label: block.field.choiceLabels[index]
+                }))
+                currentIndex: block.field.choices.indexOf(block.currentValue.toString())
                 textRole: "label"
                 valueRole: "value"
                 onActivated: (index) => form.edited(block.field.key, block.field.choices[index])
 
-                Component.onCompleted: {
-                    var list = [];
-                    for (var i = 0; i < block.field.choices.length; ++i) {
-                        list.push({ value: block.field.choices[i],
-                                    label: block.field.choiceLabels[i] });
-                    }
-                    model = list;
-                    currentIndex = Math.max(0, block.field.choices.indexOf(block.currentValue.toString()));
-                }
-                onModelChanged: currentIndex = Math.max(0, block.field.choices.indexOf(block.currentValue.toString()))
+
             }
 
             // Multiline. TextArea gained textEdited() only in newer Qt releases,
@@ -112,9 +105,9 @@ ColumnLayout {
                 visible: block.fieldType === "multiline"
                 text: block.currentValue.toString()
                 placeholderText: block.field.placeholder
-                wrapMode: TextArea.Wrap
+                wrapMode: TextEdit.Wrap
                 onTextChanged: {
-                    if (text !== block.currentValue.toString()) {
+                    if (visible && text !== block.currentValue.toString()) {
                         form.edited(block.field.key, text);
                     }
                 }
@@ -126,18 +119,19 @@ ColumnLayout {
                 visible: block.fieldType !== "choice" && block.fieldType !== "bool"
                          && block.fieldType !== "multiline"
 
-                QQC.TextField {
+                InputField {
                     id: lineEdit
                     Layout.fillWidth: true
                     text: block.currentValue.toString()
                     placeholderText: block.field.placeholder
+                    Accessible.name: block.field.label
                     echoMode: block.fieldType === "password" ? TextInput.Password : TextInput.Normal
                     inputMethodHints: block.fieldType === "integer" ? Qt.ImhDigitsOnly : Qt.ImhNone
                     validator: block.fieldType === "integer" ? intValidator : null
                     onTextEdited: form.edited(block.field.key, text)
                 }
 
-                QQC.Button {
+                ActionButton {
                     visible: block.field.browse && block.field.browse.length > 0
                     text: qsTr("Browse...")
                     onClicked: {
@@ -159,7 +153,7 @@ ColumnLayout {
                 text: qsTr("This value can also be changed in the main window.")
                 opacity: 0.55
                 wrapMode: Text.WordWrap
-                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                font.pointSize: Math.max(9, Qt.application.font.pointSize - 1)
             }
 
             QQC.MenuSeparator { Layout.fillWidth: true }
