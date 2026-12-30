@@ -99,6 +99,12 @@ QString ArchiveBrowser::archivePath() const
     return m_archivePath;
 }
 
+QUrl ArchiveBrowser::archiveFolder() const
+{
+    return m_archivePath.isEmpty()
+        ? QUrl() : QUrl::fromLocalFile(QFileInfo(m_archivePath).absolutePath());
+}
+
 QString ArchiveBrowser::filterText() const
 {
     return m_filterText;

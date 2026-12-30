@@ -85,6 +85,7 @@ WorkspacePage {
     FolderDialog {
         id: extractDialog
         title: qsTr("Choose the extraction folder")
+        currentFolder: Browser.archiveFolder
         onAccepted: {
             page.message = Browser.extractPaths(page.selectedPaths,
                                                 Backend.localPath(selectedFolder));
@@ -221,6 +222,14 @@ WorkspacePage {
             textFormat: Text.PlainText
         }
 
+        QQC.Label {
+            Layout.fillWidth: true
+            visible: page.message.length > 0
+            text: page.message
+            wrapMode: Text.WordWrap
+            textFormat: Text.PlainText
+        }
+
         ListView {
             id: entryList
             Layout.fillWidth: true
@@ -231,9 +240,16 @@ WorkspacePage {
             QQC.ScrollBar.vertical: QQC.ScrollBar {}
 
             delegate: QQC.ItemDelegate {
+                id: entry
                 width: ListView.view.width
                 highlighted: page.isSelected(model.path)
                 onClicked: page.togglePath(model.path)
+
+                background: Rectangle {
+                    color: entry.highlighted || entry.hovered ? entry.palette.alternateBase : entry.palette.base
+                    border.color: entry.palette.highlight
+                    border.width: entry.visualFocus ? 1 : 0
+                }
 
                 contentItem: RowLayout {
                     spacing: 6
@@ -272,14 +288,6 @@ WorkspacePage {
             opacity: 0.7
         }
 
-        QQC.Label {
-            Layout.fillWidth: true
-            visible: page.message.length > 0
-            text: page.message
-            wrapMode: Text.WordWrap
-            textFormat: Text.PlainText
-        }
 
-        Item { Layout.fillHeight: true }
     }
 }

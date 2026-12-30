@@ -9,6 +9,7 @@
 #include <QHash>
 #include <QObject>
 #include <QStringList>
+#include <QUrl>
 #include <QVariantList>
 #include <QVector>
 
@@ -41,6 +42,7 @@ public:
     Q_PROPERTY(bool archiveEncrypted READ archiveEncrypted NOTIFY stateChanged)
     Q_PROPERTY(bool passwordRequired READ passwordRequired NOTIFY stateChanged)
     Q_PROPERTY(QString archivePath READ archivePath NOTIFY stateChanged)
+    Q_PROPERTY(QUrl archiveFolder READ archiveFolder NOTIFY stateChanged)
     Q_PROPERTY(QString filterText READ filterText WRITE setFilterText NOTIFY filterTextChanged)
     Q_PROPERTY(int itemCount READ itemCount NOTIFY stateChanged)
     Q_PROPERTY(int matchingCount READ matchingCount NOTIFY stateChanged)
@@ -51,6 +53,7 @@ public:
     bool archiveEncrypted() const;
     bool passwordRequired() const;
     QString archivePath() const;
+    QUrl archiveFolder() const;
     QString filterText() const;
     void setFilterText(const QString& text);
     int itemCount() const;
