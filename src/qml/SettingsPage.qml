@@ -219,6 +219,7 @@ WorkspacePage {
         contentItem: QQC.Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
+            textFormat: Text.PlainText
             text: qsTr("Delete the profile \"%1\"?").arg(page.profile)
         }
     }

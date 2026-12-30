@@ -50,6 +50,8 @@ WorkspacePage {
     }
 
     function applyPassword() {
+        if (!passwordField.length)
+            return;
         const error = Browser.openArchive(page.pendingArchive, passwordField.text);
         passwordField.clear();
         if (error.length) {
@@ -216,6 +218,7 @@ WorkspacePage {
             visible: Browser.archiveOpen
             opacity: 0.7
             text: Browser.statusText
+            textFormat: Text.PlainText
         }
 
         ListView {

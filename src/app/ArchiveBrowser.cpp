@@ -191,7 +191,7 @@ QString ArchiveBrowser::openArchive(const QString& path, const QString& password
         m_passwordRequired = m_archiveEncrypted && password.isEmpty();
         m_statusText = tr("%1 — %2 item(s)").arg(info.fileName()).arg(m_entries.size());
         if (m_archiveEncrypted) {
-            m_statusText += QLatin1String(" · ") + (m_passwordRequired
+            m_statusText += QStringLiteral(" · ") + (m_passwordRequired
                 ? tr("encrypted, password needed to extract")
                 : tr("encrypted"));
         }
