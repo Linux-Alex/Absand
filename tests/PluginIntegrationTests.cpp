@@ -371,7 +371,10 @@ private slots:
         delivered.close();
 
         QVERIFY(writeFile(source, "newer") == source);
+        const QString neighboringFile = writeFile(QDir(target).filePath("archive.zip.absand-part"), "unrelated");
+        QVERIFY(!neighboringFile.isEmpty());
         QVERIFY(TransferHelpers::copyFileToFolder(source, target, nullptr));
+        QVERIFY(QFileInfo::exists(neighboringFile));
         QVERIFY(delivered.open(QIODevice::ReadOnly));
         QCOMPARE(delivered.readAll(), QByteArray("newer"));
         delivered.close();
@@ -827,6 +830,58 @@ private slots:
         UserConfig::clearConfigRootOverrideForTests();
     }
 
+    void backendDeliversThePasswordOnlyAfterTransfer()
+    {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        UserConfig::setConfigRootOverrideForTests(temp.path());
+
+        const QString input = writeFile(temp.filePath("report.txt"), "delivery payload");
+        QVERIFY(!input.isEmpty());
+
+        const auto indexOfKey = [](const QVariantList& options, const QString& key) {
+            for (int index = 0; index < options.size(); ++index) {
+                if (options.at(index).toMap().value("key").toString() == key) {
+                    return index;
+                }
+            }
+            return -1;
+        };
+        AppBackend backend;
+        backend.addFiles({ input });
+        backend.setDestinationIndex(indexOfKey(backend.destinations(), "network_share"));
+        backend.setDestinationTarget(temp.filePath("delivered"));
+        backend.setDestinationFolder(temp.filePath("saved"));
+        backend.setOutputFileName("dispatch.zip");
+        backend.setPassword("dispatch-password");
+
+        // A missing mail configuration is discovered before the archive is sent.
+        backend.setChannelIndex(indexOfKey(backend.channels(), "email"));
+        QVERIFY(!backend.startArchive());
+        QVERIFY(!QFileInfo::exists(temp.filePath("delivered/dispatch.zip")));
+
+        backend.setChannelIndex(indexOfKey(backend.channels(), "clipboard"));
+        QGuiApplication::clipboard()->setText("original clipboard");
+        QVERIFY(backend.startArchive());
+        QCOMPARE(QGuiApplication::clipboard()->text(), QString("dispatch-password"));
+        QCOMPARE(readZipEntry(temp.filePath("delivered/dispatch.zip"), "report.txt", "dispatch-password"),
+                 QByteArray("delivery payload"));
+        backend.dismissResult();
+
+        const QString blockedShare = writeFile(temp.filePath("blocked"), "regular file");
+        QVERIFY(!blockedShare.isEmpty());
+        backend.setDestinationTarget(blockedShare);
+        backend.setOutputFileName("undelivered.zip");
+        backend.setPassword("undelivered-password");
+        QVERIFY(backend.startArchive());
+        QVERIFY(!backend.resultProblems().isEmpty());
+        QCOMPARE(readZipEntry(temp.filePath("saved/undelivered.zip"), "report.txt", "undelivered-password"),
+                 QByteArray("delivery payload"));
+        QCOMPARE(QGuiApplication::clipboard()->text(), QString("dispatch-password"));
+
+        UserConfig::clearConfigRootOverrideForTests();
+    }
+
     void backendRemembersPerProfileRecipients()
     {
         QTemporaryDir temp;
@@ -870,6 +925,8 @@ private slots:
         // Editing another plugin's profiles must not change this channel or
         // persist its recipient into the other plugin.
         backend.setChannelRecipient(QStringLiteral("new@example.com"));
+        QCOMPARE(backend.profileValues(true, QStringLiteral("email"), QStringLiteral("private"))
+                     .value("recipient").toString(), QString("new@example.com"));
         QCOMPARE(backend.createProfile(true, QStringLiteral("sms"), QStringLiteral("work"),
                                        UserConfig::defaultProfileName()), QString());
         QCOMPARE(backend.channelProfile(), QString("private"));

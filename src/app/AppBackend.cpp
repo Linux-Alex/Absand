@@ -1099,6 +1099,44 @@ bool AppBackend::startArchive()
     }
     const QString archivePath = QDir(folder).filePath(fileName);
 
+    DestinationPluginInterface* destination = currentDestination();
+    QVariantMap destinationConfig;
+    QString targetKey;
+    if (destination) {
+        destinationConfig = mergedConfig(ConfigKind::Destination, destination->configKey(),
+                                         m_destinationProfile);
+        const ConfigSchema schema = destination->configSchema();
+        if (const ConfigField* target = schemaRecipientField(schema)) {
+            targetKey = target->key;
+            destinationConfig.insert(targetKey, destination->configKey() == QStringLiteral("local_folder")
+                ? QFileInfo(archivePath).absolutePath() : destinationTarget().trimmed());
+        }
+
+        QString error;
+        if (!destination->validateConfiguration(destinationConfig, &error)) {
+            setStatus(tr("%1 is not configured: %2").arg(destination->name(), error));
+            return false;
+        }
+    }
+
+    SendPluginInterface* channel = useEncryption ? currentChannel() : nullptr;
+    QVariantMap channelConfig;
+    QString recipientKey;
+    if (channel) {
+        channelConfig = mergedConfig(ConfigKind::Send, channel->configKey(), m_channelProfile);
+        const ConfigSchema schema = channel->configSchema();
+        if (const ConfigField* recipient = schemaRecipientField(schema)) {
+            recipientKey = recipient->key;
+            channelConfig.insert(recipientKey, channelRecipient().trimmed());
+        }
+
+        QString error;
+        if (!channel->validateConfiguration(channelConfig, &error)) {
+            setStatus(tr("%1 is not configured: %2").arg(channel->name(), error));
+            return false;
+        }
+    }
+
     setBusy(true);
     setProgress(0);
     setStatus(tr("Creating the archive..."));
@@ -1117,95 +1155,46 @@ bool AppBackend::startArchive()
         return false;
     }
 
-    // ---- transfer
     QString transferError;
     QString shareLink;
     bool transferSucceeded = true;
-
-    if (DestinationPluginInterface* destination = currentDestination()) {
+    if (destination) {
         setStatus(tr("Transferring with the %1 destination...").arg(destination->name()));
         QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
-
-        QVariantMap config = mergedConfig(ConfigKind::Destination, destination->configKey(),
-                                          m_destinationProfile);
-        const ConfigSchema schema = destination->configSchema();
-        if (const ConfigField* target = schemaRecipientField(schema)) {
-            // A local folder destination receives the archive in the folder the
-            // user picked as save location.
-            const QString value = destination->configKey() == QStringLiteral("local_folder")
-                ? QFileInfo(archivePath).absolutePath()
-                : destinationTarget().trimmed();
-            config.insert(target->key, value);
+        if (!targetKey.isEmpty()) {
+            persistRecipient(ConfigKind::Destination, destination->configKey(), targetKey,
+                             destinationConfig.value(targetKey).toString());
         }
 
-        QString validationError;
-        if (!destination->validateConfiguration(config, &validationError)) {
-            transferSucceeded = false;
-            transferError = tr("%1 is not configured: %2").arg(destination->name(), validationError);
-        } else {
-            if (const ConfigField* target = schemaRecipientField(schema)) {
-                persistRecipient(ConfigKind::Destination, destination->configKey(), target->key,
-                                 config.value(target->key).toString());
-            }
-            QString message;
-            transferSucceeded = destination->transferArchive(
-                archivePath, config,
-                [&message, &shareLink](bool ok, QString text, QString link) {
-                    Q_UNUSED(ok);
-                    message = text;
-                    shareLink = link;
-                });
-            if (!transferSucceeded) {
-                transferError = message.isEmpty()
-                    ? tr("%1: the transfer step failed.").arg(destination->name())
-                    : message;
-            }
+        transferSucceeded = destination->transferArchive(
+            archivePath, destinationConfig,
+            [&transferError, &shareLink](bool, const QString& text, const QString& link) {
+                transferError = text;
+                shareLink = link;
+            });
+        if (!transferSucceeded && transferError.isEmpty()) {
+            transferError = tr("%1: the transfer step failed.").arg(destination->name());
         }
     }
 
-    // ---- password delivery (only for an archive that really arrived)
     QString deliveryError;
-    bool deliverySucceeded = true;
-    const bool deliverPassword = useEncryption && !m_password.isEmpty();
+    bool deliverySucceeded = !channel;
+    if (channel && transferSucceeded) {
+        setStatus(tr("Delivering the password with %1...").arg(channel->name()));
+        QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+        if (!recipientKey.isEmpty()) {
+            persistRecipient(ConfigKind::Send, channel->configKey(), recipientKey,
+                             channelConfig.value(recipientKey).toString());
+        }
 
-    if (deliverPassword) {
-        if (!transferSucceeded) {
-            deliverySucceeded = false;
-            deliveryError = tr("The transfer failed.");
-        } else if (SendPluginInterface* channel = currentChannel()) {
-            setStatus(tr("Delivering the password with %1...").arg(channel->name()));
-            QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
-
-            QVariantMap config = mergedConfig(ConfigKind::Send, channel->configKey(), m_channelProfile);
-            const ConfigSchema schema = channel->configSchema();
-            if (const ConfigField* recipient = schemaRecipientField(schema)) {
-                const QString value = channelRecipient().trimmed();
-                config.insert(recipient->key, value);
-            }
-            config.insert(QStringLiteral("shareLink"), shareLink);
-
-            QString validationError;
-            if (!channel->validateConfiguration(config, &validationError)) {
-                deliverySucceeded = false;
-                deliveryError = tr("%1 is not configured: %2").arg(channel->name(), validationError);
-            } else {
-                if (const ConfigField* recipient = schemaRecipientField(schema)) {
-                    persistRecipient(ConfigKind::Send, channel->configKey(), recipient->key,
-                                     config.value(recipient->key).toString());
-                }
-                bool sent = false;
-                QString message;
-                channel->send(m_password, config, [&sent, &message](bool ok, QString text) {
-                    sent = ok;
-                    message = text;
-                });
-                deliverySucceeded = sent;
-                if (!sent) {
-                    deliveryError = message.isEmpty()
-                        ? tr("%1: the password could not be delivered.").arg(channel->name())
-                        : message;
-                }
-            }
+        channelConfig.insert(QStringLiteral("shareLink"), shareLink);
+        channel->send(m_password, channelConfig,
+                      [&deliverySucceeded, &deliveryError](bool ok, const QString& text) {
+            deliverySucceeded = ok;
+            deliveryError = text;
+        });
+        if (!deliverySucceeded && deliveryError.isEmpty()) {
+            deliveryError = tr("%1: the password could not be delivered.").arg(channel->name());
         }
     }
 
@@ -1241,7 +1230,7 @@ QVariantList AppBackend::pluginSettings(bool sendMode)
         entry.insert(QStringLiteral("schema"), schemaToMaps(schema));
         entry.insert(QStringLiteral("profiles"), profileList);
         entry.insert(QStringLiteral("activeProfile"), active);
-        entry.insert(QStringLiteral("values"), mergedConfig(kind, key, active));
+        entry.insert(QStringLiteral("values"), profileValues(sendMode, key, active));
         entry.insert(QStringLiteral("defaults"), defaults);
         result.append(entry);
     };
@@ -1270,7 +1259,22 @@ QVariantList AppBackend::pluginSettings(bool sendMode)
 QVariantMap AppBackend::profileValues(bool sendMode, const QString& key, const QString& profile)
 {
     const ConfigKind kind = sendMode ? ConfigKind::Send : ConfigKind::Destination;
-    return mergedConfig(kind, key, profile);
+    QVariantMap values = mergedConfig(kind, key, profile);
+    const QString name = profile.isEmpty() ? storedProfileName(kind, key) : profile;
+    if (sendMode && currentChannel() && currentChannel()->configKey() == key
+        && name == m_channelProfile && !m_channelRecipientOverride.isNull()) {
+        const ConfigSchema schema = currentChannel()->configSchema();
+        if (const ConfigField* recipient = schemaRecipientField(schema)) {
+            values.insert(recipient->key, m_channelRecipientOverride);
+        }
+    } else if (!sendMode && currentDestination() && m_destinationKey == key
+               && name == m_destinationProfile && !m_destinationTargetOverride.isNull()) {
+        const ConfigSchema schema = currentDestination()->configSchema();
+        if (const ConfigField* target = schemaRecipientField(schema)) {
+            values.insert(target->key, m_destinationTargetOverride);
+        }
+    }
+    return values;
 }
 
 QString AppBackend::saveProfileValues(bool sendMode, const QString& key, const QString& profile,
@@ -1365,21 +1369,18 @@ QString AppBackend::createProfile(bool sendMode, const QString& key, const QStri
         return tr("A profile named \"%1\" already exists.").arg(trimmed);
     }
 
-    QVariantMap values = mergedConfig(kind, key, copyFrom);
-    if (sendMode && currentChannel() && currentChannel()->configKey() == key
-        && copyFrom == m_channelProfile && !m_channelRecipientOverride.isNull()) {
+    const QVariantMap values = profileValues(sendMode, key, copyFrom);
+
+    // Keep an edited recipient on the profile it came from before switching.
+    if (sendMode && currentChannel() && currentChannel()->configKey() == key) {
         const ConfigSchema schema = currentChannel()->configSchema();
         if (const ConfigField* recipient = schemaRecipientField(schema)) {
             persistRecipient(kind, key, recipient->key, m_channelRecipientOverride);
-            values.insert(recipient->key, m_channelRecipientOverride);
         }
-    }
-    if (!sendMode && key == m_destinationKey && copyFrom == m_destinationProfile
-        && !m_destinationTargetOverride.isNull()) {
+    } else if (!sendMode && key == m_destinationKey) {
         const ConfigSchema schema = currentDestination()->configSchema();
         if (const ConfigField* target = schemaRecipientField(schema)) {
             persistRecipient(kind, key, target->key, m_destinationTargetOverride);
-            values.insert(target->key, m_destinationTargetOverride);
         }
     }
 

@@ -10,6 +10,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QProcess>
+#include <QSaveFile>
 #include <QStandardPaths>
 #include <QUrl>
 
@@ -55,40 +56,36 @@ bool copyFileToFolder(const QString& sourcePath, const QString& targetFolder, QS
         return true;
     }
 
-    // Copy to a sibling temporary file first, so a failure half way through a slow
-    // network share can never destroy the previously delivered archive.
-    const QString temporaryPath = destinationPath + QStringLiteral(".absand-part");
-    QFile::remove(temporaryPath);
-
-    if (!QFile::copy(sourcePath, temporaryPath)) {
-        QFile::remove(temporaryPath);
+    // QSaveFile stages each copy on the target filesystem and commits it
+    // atomically. Keep direct-write fallback off to protect existing files.
+    QFile source(sourcePath);
+    QSaveFile destination(destinationPath);
+    const auto copyFailed = [&] {
         if (errorMessage) {
             *errorMessage = QStringLiteral("Failed to copy %1 to %2").arg(sourcePath, destinationPath);
         }
         return false;
+    };
+
+    if (!source.open(QIODevice::ReadOnly) || !destination.open(QIODevice::WriteOnly)) {
+        return copyFailed();
     }
 
-    if (QFileInfo(temporaryPath).size() != sourceInfo.size()) {
-        QFile::remove(temporaryPath);
-        if (errorMessage) {
-            *errorMessage = QStringLiteral("The copy of %1 to %2 is incomplete")
-                                .arg(sourcePath, destinationPath);
+    QByteArray buffer(256 * 1024, Qt::Uninitialized);
+    qint64 copiedBytes = 0;
+    while (true) {
+        const qint64 length = source.read(buffer.data(), buffer.size());
+        if (length < 0 || (length > 0 && destination.write(buffer.constData(), length) != length)) {
+            return copyFailed();
         }
-        return false;
+        if (length == 0) {
+            break;
+        }
+        copiedBytes += length;
     }
 
-    QFile::remove(destinationPath);
-    if (!QFile::rename(temporaryPath, destinationPath)) {
-        // Some network shares refuse renames; fall back to a direct copy.
-        QFile::remove(destinationPath);
-        const bool copied = QFile::copy(temporaryPath, destinationPath);
-        QFile::remove(temporaryPath);
-        if (!copied) {
-            if (errorMessage) {
-                *errorMessage = QStringLiteral("Failed to copy %1 to %2").arg(sourcePath, destinationPath);
-            }
-            return false;
-        }
+    if (copiedBytes != sourceInfo.size() || !destination.commit()) {
+        return copyFailed();
     }
 
     return true;

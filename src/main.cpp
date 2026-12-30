@@ -212,11 +212,20 @@ int main(int argc, char* argv[])
         }
         for (const bool sendMode : { true, false }) {
             QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qt/qml/Absand/SettingsPage.qml")));
-            QObject* page = component.createWithInitialProperties({ { QStringLiteral("sendMode"), sendMode } });
+            const QString key = sendMode ? QStringLiteral("telegram") : QStringLiteral("local_folder");
+            QObject* page = component.createWithInitialProperties({
+                { QStringLiteral("sendMode"), sendMode },
+                { QStringLiteral("initialKey"), key },
+            });
             if (!page) {
                 qWarning().noquote() << "SettingsPage failed:" << component.errorString();
                 ok = false;
                 continue;
+            }
+            const QObject* choice = page->findChild<QObject*>(QStringLiteral("settingsPluginChoice"));
+            if (!choice || choice->property("currentValue").toString() != key) {
+                qWarning() << "SettingsPage did not select the requested plugin:" << key;
+                ok = false;
             }
             delete page;
         }

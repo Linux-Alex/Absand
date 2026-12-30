@@ -11,42 +11,38 @@ WorkspacePage {
 
     property bool sendMode: true
     property var plugins: []
-    property int pluginIndex: 0
+    property int pluginIndex: -1
     property var profiles: []
     property string profile: ""
     property var values: ({})
     property string message: ""
     property bool messageIsError: false
+    readonly property var selectedPlugin: pluginIndex >= 0 ? plugins[pluginIndex] : null
 
-    function reload() {
+    function reload(preferredKey) {
+        const key = preferredKey || (selectedPlugin ? selectedPlugin.key : "");
+        // Recreate the model before setting its selection. A ComboBox can
+        // reset its index when a new model replaces the old one.
+        pluginIndex = -1;
         plugins = Backend.pluginSettings(sendMode);
-        if (plugins.length === 0) {
-            return;
-        }
-        if (pluginIndex >= plugins.length) {
-            pluginIndex = 0;
-        }
+        if (plugins.length > 0)
+            pluginIndex = Math.max(0, plugins.findIndex(option => option.key === key));
+        loadPlugin();
+    }
 
-        var current = plugins[pluginIndex];
-        profiles = current.profiles;
-        profile = current.activeProfile;
-        values = current.values;
+    function loadPlugin() {
+        profile = "";
+        profiles = selectedPlugin ? selectedPlugin.profiles : [];
+        profile = selectedPlugin ? selectedPlugin.activeProfile : "";
+        loadValues();
         message = "";
     }
 
     function loadValues() {
-        if (plugins.length === 0) {
-            return;
-        }
-        values = Backend.profileValues(sendMode, plugins[pluginIndex].key, profile);
+        values = selectedPlugin ? Backend.profileValues(sendMode, selectedPlugin.key, profile) : {};
     }
 
-    Component.onCompleted: {
-        const options = Backend.pluginSettings(sendMode);
-        const initialIndex = options.findIndex(option => option.key === initialKey);
-        pluginIndex = Math.max(0, initialIndex);
-        reload();
-    }
+    Component.onCompleted: reload(initialKey)
 
     function save() {
         if (plugins.length === 0) {
@@ -97,14 +93,13 @@ WorkspacePage {
             Layout.fillWidth: true
             QQC.Label { text: page.sendMode ? qsTr("Channel") : qsTr("Destination") }
             ChoiceField {
+                objectName: "settingsPluginChoice"
                 Layout.fillWidth: true
                 model: page.plugins
                 textRole: "name"
+                valueRole: "key"
                 currentIndex: page.pluginIndex
-                onActivated: (index) => {
-                    page.pluginIndex = index;
-                    page.reload();
-                }
+                onActivated: (index) => page.reload(page.plugins[index].key)
             }
         }
 
@@ -124,7 +119,6 @@ WorkspacePage {
             }
             ActionButton {
                 text: qsTr("New")
-                icon.name: "list-add"
                 onClicked: {
                     nameDialog.renaming = false;
                     nameDialog.open();
@@ -132,7 +126,6 @@ WorkspacePage {
             }
             ActionButton {
                 text: qsTr("Rename")
-                icon.name: "edit-rename"
                 enabled: page.profiles.length > 0
                 onClicked: {
                     nameDialog.renaming = true;
@@ -141,7 +134,6 @@ WorkspacePage {
             }
             ActionButton {
                 text: qsTr("Delete")
-                icon.name: "edit-delete"
                 enabled: page.profiles.length > 1
                 onClicked: deleteDialog.open()
             }
@@ -152,7 +144,7 @@ WorkspacePage {
         SchemaForm {
             id: form
             Layout.fillWidth: true
-            schema: page.plugins.length > 0 ? page.plugins[page.pluginIndex].schema : []
+            schema: page.selectedPlugin ? page.selectedPlugin.schema : []
             values: page.values
             onEdited: (key, value) => {
                 page.values = Object.assign({}, page.values, { [key]: value });

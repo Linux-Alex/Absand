@@ -20,7 +20,7 @@ Absand is a cross-platform Qt desktop application for creating encrypted ZIP and
   and an archive browser
 - Windows Explorer and Linux/KDE file-manager integration
 
-Passwords are sent only when archive creation succeeds and encryption is enabled. Network delivery uses the `curl` executable: Absand prefers a curl binary placed next to the application (the Windows installer ships one), falls back to `curl` from `PATH`, and needs curl 7.76 or newer for the Telegram, Matrix, and Teams channels. Transfers and delivery requests have timeouts, so an unreachable server can never hang the window forever; the progress dialog keeps the window repainting while a large archive is created.
+The Qt Quick workspace checks the selected destination and password channel before creating the archive. Passwords are sent only after the encrypted archive reaches the destination. If a transfer fails, the local archive remains available and the password can be copied from the result window. Network delivery uses the `curl` executable: Absand prefers a curl binary placed next to the application (the Windows installer ships one), falls back to `curl` from `PATH`, and needs curl 7.76 or newer for the Telegram, Matrix, and Teams channels. Transfers and delivery requests have timeouts, so an unreachable server can never hang the window forever; the progress dialog keeps the window repainting while a large archive is created.
 
 Absand stores plugin settings as JSON in the current user's application-config directory; bot tokens, access tokens, FTP passwords, and webhook URLs are therefore not encrypted at rest. Protect that account and config directory, and use test credentials while developing.
 

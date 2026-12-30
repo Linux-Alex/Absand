@@ -160,16 +160,19 @@ WorkspacePage {
             }
             ActionButton {
                 text: qsTr("Add files")
+                visible: Browser.archiveOpen
                 enabled: Browser.archiveOpen && !Browser.passwordRequired
                 onClicked: addDialog.open()
             }
             ActionButton {
                 text: qsTr("Extract")
+                visible: Browser.archiveOpen
                 enabled: page.selectedPaths.length > 0 && !Browser.passwordRequired
                 onClicked: extractDialog.open()
             }
             ActionButton {
                 text: qsTr("Copy paths")
+                visible: Browser.archiveOpen
                 enabled: page.selectedPaths.length > 0
                 onClicked: Browser.copyPaths(page.selectedPaths)
             }
@@ -180,6 +183,7 @@ WorkspacePage {
             }
             ActionButton {
                 text: qsTr("Refresh")
+                visible: Browser.archiveOpen
                 enabled: Browser.archiveOpen
                 onClicked: {
                     page.message = Browser.refresh();
@@ -200,7 +204,7 @@ WorkspacePage {
             InputField {
                 Layout.preferredWidth: 156
                 placeholderText: qsTr("Filter")
-                enabled: Browser.archiveOpen
+                visible: Browser.archiveOpen
                 text: Browser.filterText
                 Accessible.name: qsTr("Filter")
                 onTextEdited: Browser.filterText = text
