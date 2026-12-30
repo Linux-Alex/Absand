@@ -243,12 +243,25 @@ QQC.ApplicationWindow {
 
                                 DropArea {
                                     id: dropTarget
+                                    objectName: "fileDropArea"
                                     anchors.fill: parent
-                                    onEntered: (drag) => drag.accepted = drag.hasUrls
+                                    property var incomingUrls: []
+
+                                    onEntered: (drag) => {
+                                        // Some desktop drag sources only supply the URLs during hover.
+                                        incomingUrls = Array.from(drag.urls);
+                                        drag.accepted = drag.hasUrls;
+                                    }
+                                    onExited: incomingUrls = []
                                     onDropped: (drop) => {
-                                        if (drop.hasUrls) {
-                                            Backend.addLocalUrls(drop.urls);
+                                        const urls = Array.from(drop.urls);
+                                        const paths = urls.length ? urls : incomingUrls;
+                                        incomingUrls = [];
+                                        if (paths.length) {
+                                            Backend.addLocalUrls(paths);
                                             drop.acceptProposedAction();
+                                        } else {
+                                            drop.accepted = false;
                                         }
                                     }
                                 }

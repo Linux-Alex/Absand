@@ -15,10 +15,15 @@
 #include "core/UserConfig.h"
 
 #ifdef ABSAND_QUICK_FRONTEND
+#include <QDragEnterEvent>
+#include <QMimeData>
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
 #include <QQmlContext>
+#include <QQuickItem>
 #include <QQuickStyle>
+#include <QQuickWindow>
+#include <QTemporaryFile>
 
 #include "app/AppBackend.h"
 #include "app/ArchiveBrowser.h"
@@ -197,6 +202,31 @@ int main(int argc, char* argv[])
     // Headless smoke test used by CI: instantiate every QML page once and exit.
     if (selfTest) {
         bool ok = true;
+        QCoreApplication::processEvents();
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        auto* dropArea = window ? window->findChild<QQuickItem*>(QStringLiteral("fileDropArea")) : nullptr;
+        QTemporaryFile testFile;
+        if (!dropArea || !testFile.open()) {
+            qWarning() << "Could not set up the QML file-drop smoke test.";
+            ok = false;
+        } else {
+            const QPoint position = dropArea->mapToScene(dropArea->boundingRect().center()).toPoint();
+            QMimeData dragData;
+            dragData.setUrls({QUrl::fromLocalFile(testFile.fileName())});
+            QDragEnterEvent enter(position, Qt::CopyAction, &dragData, Qt::LeftButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(window, &enter);
+
+            // Exercise a desktop drag that provides its URI list on entry only.
+            const int previousCount = backend.inputCount();
+            QMimeData dropData;
+            QDropEvent drop(position, Qt::CopyAction, &dropData, Qt::LeftButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(window, &drop);
+            if (!drop.isAccepted() || backend.inputCount() != previousCount + 1) {
+                qWarning() << "The QML file-drop test did not add the dragged file.";
+                ok = false;
+            }
+        }
+
         const QStringList pages{
             QStringLiteral("qrc:/qt/qml/Absand/ArchiveBrowserPage.qml"),
         };
