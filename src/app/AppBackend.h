@@ -21,7 +21,7 @@ class DestinationPluginInterface;
 class SendPluginInterface;
 
 /**
- * Everything the Kirigami/QML frontend needs, exposed as one object.
+ * Everything the Qt Quick frontend needs, exposed as one object.
  *
  * The user interface is deliberately thin: it renders plugin settings from the
  * ConfigSchema the plugins declare, and asks this backend to run the archive,

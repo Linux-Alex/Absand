@@ -12,8 +12,8 @@
  * Describes one configurable value of a plugin.
  *
  * Plugins declare their settings as a schema instead of building widgets by
- * hand. The widget based settings dialog renders it today, and the Kirigami/QML
- * frontend renders the very same schema as native Qt Quick controls, so both
+ * hand. The widget settings dialog and the Qt Quick settings page render this same
+ * schema, so both
  * user interfaces stay in sync automatically.
  */
 struct ConfigField

@@ -158,7 +158,7 @@ AppBackend::AppBackend(QObject* parent)
     generatePassword();
     m_generatedOutputFileName = defaultArchiveName();
 
-    qInfo() << "Kirigami frontend ready:" << m_archivePlugins.size() << "archive,"
+    qInfo() << "Qt Quick frontend ready:" << m_archivePlugins.size() << "archive,"
             << m_destinationPlugins.size() << "destination," << m_sendPlugins.size() << "channel plugins";
 }
 

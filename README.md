@@ -16,8 +16,8 @@ Absand is a cross-platform Qt desktop application for creating encrypted ZIP and
   so a different destination needs no trip through the settings
 - configurable credentials, recipients, and message templates for every delivery plugin
 - English and Slovenian UI with a live language selector
-- Kirigami/QML user interface following KDE standards, with the same settings rendered
-  from plugin schemas as the classic widget dialog
+- Qt Quick delivery workspace with drag and drop, encrypted archives by default,
+  and an archive browser
 - Windows Explorer and Linux/KDE file-manager integration
 
 Passwords are sent only when archive creation succeeds and encryption is enabled. Network delivery uses the `curl` executable: Absand prefers a curl binary placed next to the application (the Windows installer ships one), falls back to `curl` from `PATH`, and needs curl 7.76 or newer for the Telegram, Matrix, and Teams channels. Transfers and delivery requests have timeouts, so an unreachable server can never hang the window forever; the progress dialog keeps the window repainting while a large archive is created.
@@ -144,45 +144,33 @@ Treat the webhook URL as a secret. This implementation does not require an Entra
 
 ## User interface
 
-Absand ships two front ends that share the same core, plugins, and plugin schemas:
+The Qt Quick desktop interface puts files, archive protection, the destination, and
+password delivery in one workspace. Encryption starts on, and you can share the
+generated password manually or choose a separate delivery channel. The archive
+browser opens ZIP and 7z files, with password prompts when needed. Both front
+ends use the same plugins and settings schemas.
 
-- **Kirigami/QML** (`src/qml/`, `src/app/AppBackend.*`, `src/app/ArchiveBrowser.*`) — the modern
-  KDE interface: an application window with a global drawer, Breeze-styled cards, an archive
-  browser page, and settings pages that are generated from the `ConfigField` schemas the
-  plugins declare. Archive creation, transfer, and password delivery report progress inline, the window title and
-the drawer show the version, and the archive browser only asks for a password when the archive is
-actually encrypted.
-- **Widgets** (`src/ui/`) — the classic dialog, used automatically when no matching KF6
-  Kirigami is installed.
+Select a front end with `-DABSAND_FRONTEND=auto|quick|widgets`. The default
+`auto` uses Qt Quick when it finds the Qt 6.4+ Quick libraries and QML modules. It
+falls back to the Qt Widgets interface when those dependencies are missing.
+Existing CMake caches with `ABSAND_FRONTEND=kirigami` select the Qt Quick interface.
 
-Select one with `-DABSAND_FRONTEND=auto|widgets|kirigami` (default `auto`). `auto` enables
-the Kirigami front end only when KF6 Kirigami ships QML modules for the very Qt installation
-Absand is compiled against, so a plain Qt build keeps working.
-
-Kirigami build requirements:
+Install the Qt Quick dependencies on Debian or Ubuntu in addition to the base
+build dependencies listed below:
 
 ```bash
-# Debian/Ubuntu
-sudo apt install libkf6kirigami-dev qml6-module-org-kde-kirigami qt6-declarative-dev
-
-# MSYS2/UCRT64
-pacman -S --needed mingw-w64-ucrt-x86_64-qt6-declarative mingw-w64-ucrt-x86_64-kirigami
+sudo apt install qt6-declarative-dev \
+  qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-dialogs \
+  qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtquick-window \
+  qml6-module-qtqml-workerscript qml6-module-qtqml-models
 ```
 
-The QML files are compiled into the executable, so nothing extra is installed; the runtime
-needs the Kirigami QML module of the platform (the Debian packages depend on
-`qml6-module-org-kde-kirigami` and the Breeze style, and
-`packaging/windows/bundle-runtime.sh` copies `org/kde` into the deployment directory).
+On Windows, install `mingw-w64-ucrt-x86_64-qt6-declarative` in the UCRT64 shell.
+The Windows installer and the standard Linux package ship the Qt Quick interface.
+The `-linux-amd64-widgets.deb` package provides the Qt Widgets interface.
 
-Two Linux packages are published, because KF6 Kirigami is not available in every release:
-
-- `Absand-<version>-linux-amd64.deb` - built on Ubuntu 24.04 with the widget interface, so it
-  installs on older distributions (Qt 6.4 and later).
-- `Absand-<version>-linux-amd64-kirigami.deb` - built on Debian 13 with the Kirigami/QML
-  interface; needs Qt 6.8 or newer (Debian 13, Ubuntu 24.10 and later).
-
-For headless smoke testing, `Absand --qml-selftest` instantiates the window and both settings
-pages and exits with a status; the release workflow runs it on Linux and Windows.
+`Absand --qml-selftest` loads the Qt Quick window, settings pages, and archive
+browser for a headless smoke test.
 
 ## Repository layout
 
@@ -191,9 +179,6 @@ pages and exits with a status; the release workflow runs it on Linux and Windows
 - `plugins/destination/` — local folder, network share, FTP, SFTP, and e-mail plugins
 - `plugins/send/` — clipboard, e-mail, SMS, ntfy, Telegram, Matrix, Teams, Discord, and webhook plugins
 
-Plugins describe their settings as a schema (`ConfigField`); the settings dialog renders that
-schema today and the planned Kirigami/QML frontend renders the same schema with Qt Quick
-controls, so a plugin never ships UI code for a specific front end.
 - `translations/` — English and Slovenian Qt Linguist catalogs
 - `libs/bit7z/` and `libs/7zip/` — bundled archive dependencies
 - `tests/` — plugin integration tests
@@ -206,6 +191,7 @@ Pushing a matching tag such as `v1.2.3` starts the GitHub Actions release workfl
 
 ```text
 Absand-1.2.3-linux-amd64.deb
+Absand-1.2.3-linux-amd64-widgets.deb
 Absand-1.2.3-windows-x64-setup.exe
 SHA256SUMS.txt
 ```
@@ -226,7 +212,7 @@ git push origin main
 git push origin v1.0.1
 ```
 
-The tag must exactly equal `v` followed by the content of `VERSION.txt`; a mismatch intentionally fails the release. You can test installer generation without publishing a release by opening **Actions → Build installers and publish release → Run workflow** on GitHub. Manually triggered runs keep both installers as workflow artifacts.
+The tag must exactly equal `v` followed by the content of `VERSION.txt`; a mismatch intentionally fails the release. You can test installer generation without publishing a release by opening **Actions → Build installers and publish release → Run workflow** on GitHub. Manually triggered runs keep the installers as workflow artifacts.
 
 The generated Windows installer is not code-signed. Windows SmartScreen may therefore warn users until you add a trusted code-signing certificate to the release workflow.
 
@@ -400,6 +386,7 @@ The simplest supported toolchain is 64-bit MinGW because the bundled 7-Zip runti
 pacman -S --needed mingw-w64-ucrt-x86_64-toolchain \
   mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja \
   mingw-w64-ucrt-x86_64-qt6-base mingw-w64-ucrt-x86_64-qt6-tools \
+  mingw-w64-ucrt-x86_64-qt6-declarative \
   mingw-w64-ucrt-x86_64-libzip mingw-w64-ucrt-x86_64-libarchive \
   mingw-w64-ucrt-x86_64-curl pkgconf make
 

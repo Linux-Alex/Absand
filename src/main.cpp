@@ -14,7 +14,7 @@
 
 #include "core/UserConfig.h"
 
-#ifdef ABSAND_KIRIGAMI_FRONTEND
+#ifdef ABSAND_QUICK_FRONTEND
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
 #include <QQmlContext>
@@ -120,9 +120,9 @@ QStringList fileArguments(const QStringList& arguments)
 
 } // namespace
 
-#ifdef ABSAND_KIRIGAMI_FRONTEND
+#ifdef ABSAND_QUICK_FRONTEND
 
-// Kirigami/QML front end: the window is described in src/qml, and AppBackend
+// Qt Quick front end: the window is described in src/qml, and AppBackend
 // supplies the logic plus the plugin schemas the settings pages render.
 int main(int argc, char* argv[])
 {
@@ -139,7 +139,7 @@ int main(int argc, char* argv[])
     }
 
     installFileLogger();
-    qInfo() << "Absand" << QCoreApplication::applicationVersion() << "starting (Kirigami frontend)";
+    qInfo() << "Absand" << QCoreApplication::applicationVersion() << "starting (Qt Quick frontend)";
 
     QTranslator translator;
     loadLanguage(app, translator, UserConfig::language());

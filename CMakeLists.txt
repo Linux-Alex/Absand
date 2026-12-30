@@ -30,47 +30,36 @@ find_package(Qt6 REQUIRED COMPONENTS Core Widgets LinguistTools)
 # ============================================
 # FRONTEND SELECTION
 # ============================================
-# The Kirigami/QML front end needs a KF6 Kirigami that was built for the very
-# same Qt installation Absand is compiled against, because it ships QML modules
-# inside that Qt's import directory. "auto" checks that before enabling it and
-# otherwise keeps the classic widget dialog.
-set(ABSAND_FRONTEND "auto" CACHE STRING "Frontend to build: auto, widgets, or kirigami")
-set_property(CACHE ABSAND_FRONTEND PROPERTY STRINGS auto widgets kirigami)
+set(ABSAND_FRONTEND "auto" CACHE STRING "Frontend to build: auto, quick, or widgets")
+set_property(CACHE ABSAND_FRONTEND PROPERTY STRINGS auto quick widgets)
 
-set(ABSAND_KIRIGAMI_QML_AVAILABLE OFF)
-set(_absand_qml_import_root "")
-if(TARGET Qt6::qmake)
-    get_target_property(_absand_qmake Qt6::qmake IMPORTED_LOCATION)
-    if(_absand_qmake)
-        execute_process(COMMAND "${_absand_qmake}" -query QT_INSTALL_QML
-                        OUTPUT_VARIABLE _absand_qml_import_root
-                        OUTPUT_STRIP_TRAILING_WHITESPACE
-                        ERROR_QUIET)
-    endif()
-endif()
-if(_absand_qml_import_root AND EXISTS "${_absand_qml_import_root}/org/kde/kirigami")
-    set(ABSAND_KIRIGAMI_QML_AVAILABLE ON)
-endif()
-
-set(ABSAND_USE_KIRIGAMI OFF)
-if(ABSAND_FRONTEND STREQUAL "kirigami")
-    find_package(Qt6 REQUIRED COMPONENTS Quick QuickControls2)
-    find_package(KF6Kirigami REQUIRED)
-    if(NOT ABSAND_KIRIGAMI_QML_AVAILABLE)
-        message(WARNING "KF6 Kirigami was found, but its QML module is not in "
-                        "${_absand_qml_import_root}. Install the Kirigami QML module for this Qt "
-                        "installation, or the window will fail to load at runtime.")
-    endif()
-    set(ABSAND_USE_KIRIGAMI ON)
+set(ABSAND_USE_QUICK OFF)
+if(ABSAND_FRONTEND STREQUAL "quick" OR ABSAND_FRONTEND STREQUAL "kirigami")
+    # Keep accepting the old value in existing CMake caches.
+    find_package(Qt6 6.4 REQUIRED COMPONENTS Quick QuickControls2)
+    set(ABSAND_USE_QUICK ON)
 elseif(ABSAND_FRONTEND STREQUAL "auto")
-    find_package(KF6Kirigami QUIET)
-    if(KF6Kirigami_FOUND AND ABSAND_KIRIGAMI_QML_AVAILABLE)
-        find_package(Qt6 REQUIRED COMPONENTS Quick QuickControls2)
-        set(ABSAND_USE_KIRIGAMI ON)
+    find_package(Qt6 6.4 QUIET COMPONENTS Quick QuickControls2)
+    if(TARGET Qt6::Quick AND TARGET Qt6::QuickControls2 AND TARGET Qt6::qmake)
+        get_target_property(_absand_qmake Qt6::qmake IMPORTED_LOCATION)
+        if(_absand_qmake)
+            execute_process(COMMAND "${_absand_qmake}" -query QT_INSTALL_QML
+                            OUTPUT_VARIABLE _absand_qml_root
+                            OUTPUT_STRIP_TRAILING_WHITESPACE
+                            ERROR_QUIET)
+            set(ABSAND_USE_QUICK ON)
+            foreach(_absand_module QtQuick QtQuick/Controls QtQuick/Dialogs QtQuick/Layouts
+                                   QtQuick/Templates QtQuick/Window QtQml/WorkerScript QtQml/Models)
+                if(NOT EXISTS "${_absand_qml_root}/${_absand_module}/qmldir")
+                    set(ABSAND_USE_QUICK OFF)
+                endif()
+            endforeach()
+        endif()
     endif()
+elseif(NOT ABSAND_FRONTEND STREQUAL "widgets")
+    message(FATAL_ERROR "ABSAND_FRONTEND must be auto, quick, or widgets")
 endif()
-message(STATUS "Absand frontend: ${ABSAND_FRONTEND} (Kirigami: ${ABSAND_USE_KIRIGAMI}, "
-               "QML import root: ${_absand_qml_import_root})")
+message(STATUS "Absand frontend: ${ABSAND_FRONTEND} (Qt Quick: ${ABSAND_USE_QUICK})")
 
 # Find libzip (with AES-256 support)
 find_package(PkgConfig REQUIRED)
@@ -114,9 +103,8 @@ set(CORE_SOURCES
     src/ui/ArchiveBrowserDialog.cpp
 )
 
-if(ABSAND_USE_KIRIGAMI)
-    # Kirigami/QML front end: the window lives in src/qml and is rendered from
-    # the plugin schemas; the archive browser stays a widget dialog.
+if(ABSAND_USE_QUICK)
+    # The Qt Quick front end builds settings from the shared plugin schemas.
     list(APPEND CORE_SOURCES
         src/app/AppBackend.cpp
         src/app/ArchiveBrowser.cpp
@@ -155,7 +143,7 @@ set(CORE_HEADERS
     src/interfaces/DestinationPluginInterface.h
 )
 
-if(ABSAND_USE_KIRIGAMI)
+if(ABSAND_USE_QUICK)
     list(APPEND CORE_HEADERS src/app/AppBackend.h src/app/ArchiveBrowser.h)
 else()
     list(APPEND CORE_HEADERS
@@ -199,9 +187,9 @@ target_link_libraries(Absand PRIVATE
     bit7z
 )
 
-if(ABSAND_USE_KIRIGAMI)
-    target_compile_definitions(Absand PRIVATE ABSAND_KIRIGAMI_FRONTEND)
-    target_link_libraries(Absand PRIVATE Qt6::Quick Qt6::QuickControls2 KF6::Kirigami)
+if(ABSAND_USE_QUICK)
+    target_compile_definitions(Absand PRIVATE ABSAND_QUICK_FRONTEND)
+    target_link_libraries(Absand PRIVATE Qt6::Quick Qt6::QuickControls2)
     # The QML files live in src/qml, so they need a resource alias to end up at
     # the module root (qrc:/qt/qml/Absand/Main.qml) instead of below src/qml/.
     set(ABSAND_QML_FILES
@@ -231,6 +219,11 @@ if(ABSAND_USE_KIRIGAMI)
         OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/qml-module"
         QML_FILES ${ABSAND_QML_FILES}
     )
+    if(BUILD_TESTING)
+        add_test(NAME Absand.QmlSmoke COMMAND Absand --qml-selftest)
+        set_tests_properties(Absand.QmlSmoke PROPERTIES
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+    endif()
 endif()
 
 target_include_directories(Absand PRIVATE
@@ -507,10 +500,12 @@ if(UNIX AND NOT APPLE)
     set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
     set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
     set(CPACK_DEBIAN_PACKAGE_DEPENDS "curl")
-    if(ABSAND_USE_KIRIGAMI)
-        # The Kirigami QML module is not detected by shlibdeps.
-        string(APPEND CPACK_DEBIAN_PACKAGE_DEPENDS
-               ", qml6-module-org-kde-kirigami, qml6-module-org-kde-desktop")
+    if(ABSAND_USE_QUICK)
+        # QML imports are loaded at runtime and are invisible to shlibdeps.
+        string(JOIN ", " CPACK_DEBIAN_PACKAGE_DEPENDS curl
+            qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-dialogs
+            qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtquick-window
+            qml6-module-qtqml-workerscript qml6-module-qtqml-models)
     endif()
     set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 endif()
