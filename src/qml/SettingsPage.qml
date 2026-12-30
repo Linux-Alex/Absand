@@ -68,8 +68,8 @@ WorkspacePage {
             QQC.Label {
                 Layout.fillWidth: true
                 text: page.sendMode ? qsTr("Password delivery settings") : qsTr("Destination settings")
-                font.family: "serif"
-                font.pixelSize: 32
+                font.pixelSize: 30
+                font.weight: Font.Bold
                 wrapMode: Text.WordWrap
             }
             ActionButton {

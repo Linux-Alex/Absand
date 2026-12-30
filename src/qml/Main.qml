@@ -10,30 +10,31 @@ QQC.ApplicationWindow {
 
     title: qsTr("Absand %1").arg(Backend.applicationVersion)
     visible: true
-    width: 1080
-    height: 860
+    width: 1280
+    height: 850
     minimumWidth: 560
     minimumHeight: 520
-    color: "#f5f2eb"
+    color: "#e9eef5"
 
-    readonly property color ink: "#1d2c34"
-    readonly property color muted: "#52616a"
-    readonly property color line: "#dad5cb"
-    readonly property color paper: "#fffcf6"
-    readonly property color accent: "#994324"
-    readonly property color mist: "#eaf0ec"
+    readonly property color ink: "#171f32"
+    readonly property color muted: "#49556d"
+    readonly property color line: "#c5cfdd"
+    readonly property color paper: "#f8fafd"
+    readonly property color accent: "#433fc4"
+    readonly property color mist: "#e9eaff"
     readonly property color danger: "#9b3228"
+    readonly property bool fullSidebar: width >= 1120
 
     palette.window: window.color
     palette.windowText: ink
     palette.base: "#ffffff"
     palette.alternateBase: mist
     palette.text: ink
-    palette.button: paper
+    palette.button: "#f1f4f9"
     palette.buttonText: ink
     palette.highlight: accent
     palette.highlightedText: "#ffffff"
-    palette.mid: line
+    palette.mid: "#98a7be"
     palette.placeholderText: muted
 
     function navigate(view, settings) {
@@ -58,43 +59,67 @@ QQC.ApplicationWindow {
         onActivated: window.navigate(null)
     }
 
-    header: Rectangle {
-        color: window.ink
-        implicitHeight: 70
+    Rectangle {
+        id: sidebar
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        width: window.fullSidebar ? 214 : 62
+        gradient: Gradient {
+            GradientStop { position: 0; color: "#1d2739" }
+            GradientStop { position: 1; color: "#151d2b" }
+        }
 
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 24
-            anchors.rightMargin: 24
-            spacing: 10
+        ColumnLayout {
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.margins: window.fullSidebar ? 12 : 7
+            spacing: 6
             enabled: !Backend.busy
 
-            Image {
-                source: "qrc:/icons/absand.png"
-                sourceSize.width: 42
-                sourceSize.height: 42
-                Layout.preferredWidth: 42
-                Layout.preferredHeight: 42
-                fillMode: Image.PreserveAspectFit
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: 7
+                Layout.bottomMargin: 10
+                Layout.leftMargin: window.fullSidebar ? 6 : 0
+                spacing: 9
+
+                Image {
+                    source: "qrc:/icons/absand-mark.png"
+                    Layout.preferredWidth: window.fullSidebar ? 55 : 48
+                    Layout.preferredHeight: window.fullSidebar ? 55 : 48
+                    fillMode: Image.PreserveAspectFit
+                    Accessible.name: qsTr("Absand")
+                }
+
+                QQC.Label {
+                    visible: window.fullSidebar
+                    text: qsTr("Absand")
+                    color: "#f8faff"
+                    font.pixelSize: 26
+                    font.weight: Font.Bold
+                }
             }
 
-            QQC.Label {
-                text: qsTr("Absand")
-                color: "#fff6e8"
-                font.pixelSize: 24
-                font.weight: Font.DemiBold
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.topMargin: 3
+                Layout.bottomMargin: 13
+                Layout.preferredHeight: 1
+                color: "#506079"
             }
-
-            Item { Layout.fillWidth: true }
 
             NavButton {
                 text: qsTr("Prepare")
+                glyph: WorkspaceIcon.NavigationBox
                 selected: pages.depth === 1
                 onClicked: window.navigate(null)
             }
 
             NavButton {
                 text: qsTr("Archive browser")
+                glyph: WorkspaceIcon.NavigationFolder
                 selected: pages.depth > 1 && pages.currentItem.objectName === "archiveBrowser"
                 onClicked: {
                     if (!selected)
@@ -105,12 +130,13 @@ QQC.ApplicationWindow {
             NavButton {
                 id: settingsButton
                 text: qsTr("Settings")
-                selected: menu.visible || (pages.depth > 1 && pages.currentItem.objectName === "settings")
+                glyph: WorkspaceIcon.Settings
+                selected: pages.depth > 1 && pages.currentItem.objectName === "settings"
                 onClicked: menu.open()
 
                 QQC.Menu {
                     id: menu
-                    y: parent.height + 4
+                    x: parent.width + 8
                     QQC.MenuItem {
                         text: qsTr("Destination settings")
                         onTriggered: window.openSettings(false)
@@ -138,7 +164,10 @@ QQC.ApplicationWindow {
 
     QQC.StackView {
         id: pages
-        anchors.fill: parent
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.left: sidebar.right
+        anchors.right: parent.right
         initialItem: composer
     }
 
@@ -148,8 +177,8 @@ QQC.ApplicationWindow {
         Item {
             id: draft
 
-            readonly property bool wide: width >= 820
-            readonly property int sideMargin: wide ? 34 : 24
+            readonly property bool wide: width >= 870
+            readonly property int sideMargin: wide ? 22 : 15
 
             QQC.ScrollView {
                 id: draftScroll
@@ -159,65 +188,110 @@ QQC.ApplicationWindow {
                 QQC.ScrollBar.horizontal.policy: QQC.ScrollBar.AlwaysOff
 
                 ColumnLayout {
-                    width: Math.min(draftScroll.availableWidth - 2 * draft.sideMargin, 1120)
+                    width: Math.min(draftScroll.availableWidth - 2 * draft.sideMargin, 1320)
                     x: (draftScroll.availableWidth - width) / 2
-                    spacing: 18
+                    spacing: 15
                     enabled: !Backend.busy
 
-                    Item { Layout.preferredHeight: 8 }
-
-                    QQC.Label {
+                    RowLayout {
                         Layout.fillWidth: true
-                        text: qsTr("Prepare a delivery")
-                        color: window.ink
-                        font.family: "serif"
-                        font.pixelSize: 42
-                        font.weight: Font.DemiBold
-                        wrapMode: Text.WordWrap
-                    }
+                        Layout.topMargin: 17
+                        Layout.bottomMargin: 7
+                        spacing: 14
 
-                    QQC.Label {
-                        Layout.fillWidth: true
-                        text: qsTr("Package your files, then share the archive password through a separate channel.")
-                        color: window.muted
-                        font.pixelSize: 15
-                        wrapMode: Text.WordWrap
+                        Rectangle {
+                            Layout.preferredWidth: 50
+                            Layout.preferredHeight: 50
+                            radius: 11
+                            color: "#dfe4ff"
+
+                            WorkspaceIcon {
+                                anchors.centerIn: parent
+                                glyph: WorkspaceIcon.Box
+                                size: 33
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 3
+
+                            QQC.Label {
+                                Layout.fillWidth: true
+                                text: qsTr("Prepare a delivery")
+                                color: window.ink
+                                font.pixelSize: draft.wide ? 36 : 28
+                                font.weight: Font.Bold
+                                wrapMode: Text.WordWrap
+                            }
+
+                            QQC.Label {
+                                Layout.fillWidth: true
+                                text: qsTr("Package your files, then share the archive password through a separate channel.")
+                                color: window.muted
+                                font.pixelSize: 14
+                                wrapMode: Text.WordWrap
+                            }
+                        }
                     }
 
                     GridLayout {
                         id: cards
                         Layout.fillWidth: true
                         columns: draft.wide ? 2 : 1
-                        columnSpacing: 18
-                        rowSpacing: 18
+                        columnSpacing: 15
+                        rowSpacing: 15
 
                         Panel {
                             Layout.fillWidth: true
-                            Layout.preferredWidth: draft.wide ? 510 : 0
-                            Layout.alignment: Qt.AlignTop
+                            Layout.preferredWidth: draft.wide ? 480 : 0
+                            Layout.fillHeight: draft.wide
 
-                            SectionHeading { text: qsTr("Files to archive") }
+                            SectionHeading { text: qsTr("Files to archive"); glyph: WorkspaceIcon.Folder }
 
                             Rectangle {
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: Backend.inputCount ? 58 : 182
-                                radius: 8
-                                color: dropTarget.containsDrag ? "#f8e5d4" : window.mist
-                                border.width: 1
-                                border.color: dropTarget.containsDrag ? window.accent : "#cddad1"
+                                Layout.preferredHeight: Backend.inputCount ? 54 : 157
+                                radius: 9
+                                color: dropTarget.containsDrag ? "#dce1ff" : "#eef0ff"
+
+                                Canvas {
+                                    anchors.fill: parent
+                                    onWidthChanged: requestPaint()
+                                    onHeightChanged: requestPaint()
+                                    onPaint: {
+                                        const ctx = getContext("2d");
+                                        ctx.clearRect(0, 0, width, height);
+                                        const radius = 9;
+                                        const right = width - 1;
+                                        const bottom = height - 1;
+                                        ctx.beginPath();
+                                        ctx.moveTo(radius, 1);
+                                        ctx.lineTo(right - radius, 1);
+                                        ctx.quadraticCurveTo(right, 1, right, radius);
+                                        ctx.lineTo(right, bottom - radius);
+                                        ctx.quadraticCurveTo(right, bottom, right - radius, bottom);
+                                        ctx.lineTo(radius, bottom);
+                                        ctx.quadraticCurveTo(1, bottom, 1, bottom - radius);
+                                        ctx.lineTo(1, radius);
+                                        ctx.quadraticCurveTo(1, 1, radius, 1);
+                                        ctx.setLineDash([6, 4]);
+                                        ctx.strokeStyle = "#777ed5";
+                                        ctx.lineWidth = 1;
+                                        ctx.stroke();
+                                    }
+                                }
 
                                 Column {
                                     anchors.centerIn: parent
                                     width: parent.width - 28
                                     spacing: 8
 
-                                    Image {
+                                    WorkspaceIcon {
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         visible: !Backend.inputCount
-                                        width: 60
-                                        height: 60
-                                        source: "qrc:/icons/absand.png"
-                                        fillMode: Image.PreserveAspectFit
+                                        glyph: WorkspaceIcon.DropArchive
+                                        size: 58
                                     }
 
                                     QQC.Label {
@@ -271,10 +345,12 @@ QQC.ApplicationWindow {
                                 Layout.fillWidth: true
                                 ActionButton {
                                     text: qsTr("Add files...")
+                                    glyph: WorkspaceIcon.Add
                                     onClicked: filesDialog.open()
                                 }
                                 ActionButton {
                                     text: qsTr("Add folder...")
+                                    glyph: WorkspaceIcon.Browse
                                     onClicked: folderDialog.open()
                                 }
                                 Item { Layout.fillWidth: true }
@@ -353,11 +429,11 @@ QQC.ApplicationWindow {
 
                         Panel {
                             Layout.fillWidth: true
-                            Layout.preferredWidth: draft.wide ? 455 : 0
+                            Layout.preferredWidth: draft.wide ? 480 : 0
 
-                            Layout.alignment: Qt.AlignTop
+                            Layout.fillHeight: draft.wide
 
-                            SectionHeading { text: qsTr("Archive protection") }
+                            SectionHeading { text: qsTr("Archive protection"); glyph: WorkspaceIcon.Shield }
 
                             RowLayout {
                                 Layout.fillWidth: true
@@ -372,8 +448,30 @@ QQC.ApplicationWindow {
                                 }
                             }
 
-                            QQC.CheckBox {
+                            QQC.Switch {
+                                id: encryptionSwitch
+                                spacing: 9
                                 text: qsTr("Encrypt the archive")
+                                indicator: Rectangle {
+                                    x: encryptionSwitch.leftPadding
+                                    y: (encryptionSwitch.height - height) / 2
+                                    implicitWidth: 42
+                                    implicitHeight: 23
+                                    radius: height / 2
+                                    color: encryptionSwitch.checked ? window.accent : "#a8b2c5"
+                                    opacity: encryptionSwitch.enabled ? 1 : 0.55
+                                    border.color: window.ink
+                                    border.width: encryptionSwitch.visualFocus ? 1 : 0
+
+                                    Rectangle {
+                                        x: encryptionSwitch.checked ? parent.width - width - 3 : 3
+                                        y: 3
+                                        width: 17
+                                        height: 17
+                                        radius: width / 2
+                                        color: "#ffffff"
+                                    }
+                                }
                                 checked: Backend.encrypt
                                 enabled: Backend.formatSupportsEncryption
                                 onToggled: Backend.encrypt = checked
@@ -399,6 +497,7 @@ QQC.ApplicationWindow {
                                     }
                                     ActionButton {
                                         id: reveal
+                                        glyph: WorkspaceIcon.Eye
                                         checkable: true
                                         text: checked ? qsTr("Hide") : qsTr("Show")
                                     }
@@ -408,6 +507,7 @@ QQC.ApplicationWindow {
                                     Layout.fillWidth: true
                                     ActionButton {
                                         text: qsTr("Generate")
+                                        glyph: WorkspaceIcon.Refresh
                                         onClicked: {
                                             reveal.checked = false;
                                             Backend.generatePassword();
@@ -415,13 +515,18 @@ QQC.ApplicationWindow {
                                     }
                                     ActionButton {
                                         text: qsTr("Copy")
+                                        glyph: WorkspaceIcon.Copy
                                         enabled: Backend.password.length > 0
                                         onClicked: Backend.copyPassword()
                                     }
                                     Item { Layout.fillWidth: true }
-                                    QQC.Label {
-                                        text: Backend.encryptionMethods.join(", ")
-                                        color: window.muted
+                                    RowLayout {
+                                        spacing: 4
+                                        WorkspaceIcon { glyph: WorkspaceIcon.Lock; size: 16 }
+                                        QQC.Label {
+                                            text: Backend.encryptionMethods.join(", ")
+                                            color: window.muted
+                                        }
                                     }
                                 }
                             }
@@ -429,11 +534,11 @@ QQC.ApplicationWindow {
 
                         Panel {
                             Layout.fillWidth: true
-                            Layout.preferredWidth: draft.wide ? 455 : 0
+                            Layout.preferredWidth: draft.wide ? 480 : 0
 
                             RowLayout {
                                 Layout.fillWidth: true
-                                SectionHeading { text: qsTr("Archive destination") }
+                                SectionHeading { text: qsTr("Archive destination"); glyph: WorkspaceIcon.Download }
                                 Item { Layout.fillWidth: true }
                                 QQC.ToolButton {
                                     text: qsTr("Configure...")
@@ -444,6 +549,7 @@ QQC.ApplicationWindow {
 
                             ChoiceField {
                                 id: destinationSelect
+                                glyph: WorkspaceIcon.Drive
                                 Layout.fillWidth: true
                                 model: Backend.destinations
                                 textRole: "name"
@@ -494,6 +600,7 @@ QQC.ApplicationWindow {
                                 }
                                 ActionButton {
                                     text: qsTr("Browse...")
+                                    glyph: WorkspaceIcon.Browse
                                     onClicked: outputFolderDialog.open()
                                 }
                             }
@@ -510,12 +617,12 @@ QQC.ApplicationWindow {
 
                         Panel {
                             Layout.fillWidth: true
-                            Layout.preferredWidth: draft.wide ? 455 : 0
-                            Layout.alignment: Qt.AlignTop
+                            Layout.preferredWidth: draft.wide ? 480 : 0
+                            Layout.fillHeight: draft.wide
 
                             RowLayout {
                                 Layout.fillWidth: true
-                                SectionHeading { text: qsTr("Separate password delivery") }
+                                SectionHeading { text: qsTr("Separate password delivery"); glyph: WorkspaceIcon.Key }
                                 Item { Layout.fillWidth: true }
                                 QQC.ToolButton {
                                     text: qsTr("Configure...")
@@ -539,6 +646,7 @@ QQC.ApplicationWindow {
                                 visible: Backend.encrypt
                                 ChoiceField {
                                     id: channelSelect
+                                    glyph: WorkspaceIcon.Plane
                                     Layout.fillWidth: true
                                     model: Backend.channels
                                     textRole: "name"
@@ -572,6 +680,31 @@ QQC.ApplicationWindow {
                         }
                     }
 
+                    Panel {
+                        Layout.fillWidth: true
+
+                        GridLayout {
+                            Layout.fillWidth: true
+                            columns: draft.wide ? 2 : 1
+                            columnSpacing: 12
+                            rowSpacing: 8
+
+                            Route {
+                                text: qsTr("Route 1 · Archive")
+                                detail: Backend.destinationName || qsTr("Choose an archive destination")
+                                glyph: WorkspaceIcon.RouteArchive
+                                tint: "#ddf3f0"
+                            }
+
+                            Route {
+                                text: qsTr("Route 2 · Password")
+                                detail: Backend.encrypt ? Backend.channelName : qsTr("Encryption off")
+                                glyph: WorkspaceIcon.Key
+                                tint: "#e9e8fc"
+                            }
+                        }
+                    }
+
                     Item { Layout.preferredHeight: 6 }
                 }
             }
@@ -581,7 +714,7 @@ QQC.ApplicationWindow {
                 anchors.bottom: parent.bottom
                 width: parent.width
                 height: footerContent.implicitHeight + 24
-                color: window.paper
+                color: "#eef2f8"
 
                 Rectangle {
                     anchors.top: parent.top
@@ -611,6 +744,12 @@ QQC.ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 18
 
+                        WorkspaceIcon {
+                            glyph: WorkspaceIcon.Check
+                            size: 22
+                            visible: Backend.encrypt && !Backend.busy && !Backend.statusText.length
+                        }
+
                         QQC.Label {
                             Layout.fillWidth: true
                             text: Backend.statusText.length ? Backend.statusText
@@ -623,6 +762,8 @@ QQC.ApplicationWindow {
                         }
 
                         PrimaryButton {
+                            Layout.minimumWidth: draft.wide ? 202 : 0
+                            glyph: WorkspaceIcon.BoxAdd
                             text: Backend.busy ? qsTr("Working...") : qsTr("Create archive")
                             enabled: !Backend.busy && Backend.inputCount > 0 && Backend.formats.length > 0
                             onClicked: {
@@ -744,74 +885,141 @@ QQC.ApplicationWindow {
     }
 
     component Panel: QQC.Pane {
-        topPadding: 17
-        bottomPadding: 17
-        leftPadding: 18
-        rightPadding: 18
+        padding: 16
         background: Rectangle {
-            radius: 10
-            color: window.paper
+            radius: 9
             border.color: window.line
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#fcfdff" }
+                GradientStop { position: 1; color: "#f1f5fa" }
+            }
         }
         default property alias fields: panelContent.data
-        contentItem: ColumnLayout {
-            id: panelContent
-            spacing: 9
+        contentItem: Item {
+            implicitWidth: panelContent.implicitWidth
+            implicitHeight: panelContent.implicitHeight
+            ColumnLayout {
+                id: panelContent
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                spacing: 9
+            }
         }
     }
 
-    component SectionHeading: QQC.Label {
-        color: window.ink
-        font.pixelSize: 19
-        font.weight: Font.DemiBold
+    component SectionHeading: RowLayout {
+        id: heading
+        property alias text: caption.text
+        required property int glyph
+        spacing: 8
+
+        WorkspaceIcon { glyph: heading.glyph; size: 25 }
+        QQC.Label {
+            id: caption
+            Layout.fillWidth: true
+            color: window.ink
+            font.pixelSize: 20
+            font.weight: Font.Bold
+            wrapMode: Text.WordWrap
+        }
     }
 
     component FieldLabel: QQC.Label {
-        color: window.muted
+        color: window.ink
         font.weight: Font.DemiBold
+    }
+
+    component Route: QQC.Pane {
+        id: route
+        required property string text
+        required property string detail
+        required property color tint
+        required property int glyph
+        Layout.fillWidth: true
+        Layout.preferredWidth: 440
+        Layout.fillHeight: true
+        padding: 10
+
+        background: Rectangle { radius: 8; color: route.tint }
+        contentItem: RowLayout {
+            spacing: 10
+            WorkspaceIcon { glyph: route.glyph; size: 33 }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+                QQC.Label {
+                    Layout.fillWidth: true
+                    text: route.text
+                    color: window.ink
+                    font.weight: Font.Bold
+                    font.pixelSize: 16
+                }
+                QQC.Label {
+                    Layout.fillWidth: true
+                    text: route.detail
+                    color: window.muted
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WordWrap
+                }
+            }
+        }
     }
 
     component NavButton: QQC.Button {
         id: nav
+        required property int glyph
         property bool selected: false
-        horizontalPadding: 12
-        verticalPadding: 7
-        implicitHeight: 36
-        contentItem: Text {
-            text: nav.text
-            color: "#fff6e8"
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            font.weight: nav.selected ? Font.DemiBold : Font.Normal
-            font.pixelSize: 13
+        Layout.fillWidth: true
+        horizontalPadding: window.fullSidebar ? 11 : 0
+        implicitHeight: 42
+        QQC.ToolTip.visible: hovered && !window.fullSidebar
+        QQC.ToolTip.text: text
+
+        contentItem: RowLayout {
+            spacing: 10
+
+            WorkspaceIcon {
+                glyph: nav.glyph
+                size: 22
+                Layout.alignment: window.fullSidebar ? Qt.AlignLeft : Qt.AlignHCenter
+            }
+
+            QQC.Label {
+                visible: window.fullSidebar
+                Layout.fillWidth: true
+                text: nav.text
+                color: "#f2f5ff"
+                elide: Text.ElideRight
+                font.weight: nav.selected ? Font.DemiBold : Font.Normal
+                font.pixelSize: 14
+            }
         }
         background: Rectangle {
-            radius: 6
-            color: nav.down || nav.selected ? "#40525a" : nav.hovered ? "#30444f" : "transparent"
-            border.width: nav.visualFocus ? 2 : 0
-            border.color: "#ffce94"
+            radius: 8
+            color: nav.down ? "#3835ab" : nav.selected ? "#4948c0" : nav.hovered ? "#2a3650" : "transparent"
+            border.width: nav.visualFocus || nav.selected ? 1 : 0
+            border.color: nav.visualFocus ? "#c4caff" : "#686bd4"
         }
     }
 
-    component PrimaryButton: QQC.Button {
+    component PrimaryButton: ActionButton {
         id: action
-        horizontalPadding: 22
-        verticalPadding: 10
-        implicitHeight: 42
-        contentItem: Text {
-            text: action.text
-            color: action.enabled ? "#ffffff" : "#50565a"
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            font.pixelSize: 14
-            font.weight: Font.DemiBold
-        }
+        highlighted: true
+        glyphSize: 21
+        disabledTextColor: "#ffffff"
+        horizontalPadding: 17
+        verticalPadding: 8
+        implicitHeight: 43
+        font.pixelSize: 15
+        font.weight: Font.Bold
+
         background: Rectangle {
-            radius: 6
-            color: !action.enabled ? "#e5ded2" : action.down ? "#793419"
-                : action.hovered ? "#87391b" : window.accent
-            border.width: action.visualFocus ? 2 : 0
-            border.color: window.ink
+            radius: 8
+            color: !action.enabled ? "#7075ad" : action.down ? "#332f9c"
+                : action.hovered ? "#504dd3" : window.accent
+            border.width: action.visualFocus ? 2 : 1
+            border.color: action.visualFocus ? window.ink : action.enabled ? "#3530a8" : "#6b70a6"
         }
     }
 }

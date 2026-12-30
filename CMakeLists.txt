@@ -164,7 +164,7 @@ add_executable(Absand
 qt_add_resources(Absand "absand_icons"
     PREFIX "/"
     BASE "${CMAKE_CURRENT_SOURCE_DIR}/assets"
-    FILES assets/icons/absand.png
+    FILES assets/icons/absand.png assets/icons/absand-mark.png assets/icons/workspace.png
 )
 
 # Without the GUI subsystem Windows starts Absand with a console window next to
@@ -198,6 +198,7 @@ if(ABSAND_USE_QUICK)
         src/qml/SettingsPage.qml
         src/qml/ArchiveBrowserPage.qml
         src/qml/WorkspacePage.qml
+        src/qml/WorkspaceIcon.qml
         src/qml/ActionButton.qml
         src/qml/ChoiceField.qml
         src/qml/InputField.qml

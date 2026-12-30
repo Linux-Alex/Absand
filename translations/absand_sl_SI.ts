@@ -171,7 +171,6 @@
     <message numerus="yes">
         <source>%n selected</source>
         <translation>
-            <numerusform />
             <numerusform>Izbran je %n element</numerusform>
             <numerusform>Izbrana sta %n elementa</numerusform>
             <numerusform>Izbrani so %n elementi</numerusform>
@@ -1513,6 +1512,18 @@
     <message>
         <source>Open save folder</source>
         <translation>Odpri ciljno mapo</translation>
+    </message>
+    <message>
+        <source>Route 1 · Archive</source>
+        <translation>Pot 1 · Arhiv</translation>
+    </message>
+    <message>
+        <source>Choose an archive destination</source>
+        <translation>Izberite cilj arhiva</translation>
+    </message>
+    <message>
+        <source>Route 2 · Password</source>
+        <translation>Pot 2 · Geslo</translation>
     </message>
 </context>
 <context>

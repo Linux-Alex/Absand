@@ -10,9 +10,9 @@ QQC.TextField {
     rightPadding: 9
 
     background: Rectangle {
-        radius: 5
+        radius: 6
         color: control.enabled ? control.palette.base : control.palette.window
-        border.color: control.activeFocus ? control.palette.highlight : "#c8c0b4"
+        border.color: control.activeFocus ? control.palette.highlight : control.palette.mid
         border.width: control.activeFocus ? 2 : 1
     }
 }

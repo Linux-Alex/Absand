@@ -148,8 +148,8 @@ WorkspacePage {
         QQC.Label {
             Layout.fillWidth: true
             text: qsTr("Archive browser")
-            font.family: "serif"
-            font.pixelSize: 32
+            font.pixelSize: 30
+            font.weight: Font.Bold
         }
 
         Flow {
