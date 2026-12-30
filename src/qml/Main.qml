@@ -24,6 +24,7 @@ QQC.ApplicationWindow {
     readonly property color mist: "#e9eaff"
     readonly property color danger: "#9b3228"
     readonly property bool fullSidebar: width >= 1120
+    property bool closingConfirmed: false
 
     palette.window: window.color
     palette.windowText: ink
@@ -37,20 +38,43 @@ QQC.ApplicationWindow {
     palette.mid: "#98a7be"
     palette.placeholderText: muted
 
-    function navigate(view, settings) {
-        while (pages.depth > 1)
-            pages.pop(QQC.StackView.Immediate);
-        if (view)
-            pages.push(view, settings || {}, QQC.StackView.Immediate);
+    function navigate(view, initialProperties) {
+        const changePage = () => {
+            while (pages.depth > 1)
+                pages.pop(QQC.StackView.Immediate);
+            if (view)
+                pages.push(view, initialProperties || {}, QQC.StackView.Immediate);
+        };
+        if (pages.currentItem && pages.currentItem.objectName === "settings")
+            pages.currentItem.confirmLeave(changePage);
+        else
+            changePage();
     }
 
     function openSettings(sendMode, key) {
-        navigate(settingsPage, { sendMode: sendMode, initialKey: key || "" });
+        navigate(settingsPage, {
+            section: sendMode ? SettingsPage.PasswordChannels : SettingsPage.Destinations,
+            initialKey: key || ""
+        });
+    }
+
+    Shortcut {
+        sequence: "F1"
+        enabled: !Backend.busy
+        onActivated: window.navigate(settingsPage, { section: SettingsPage.Help })
     }
 
     onClosing: (event) => {
-        if (Backend.busy)
+        if (Backend.busy) {
             event.accepted = false;
+        } else if (!closingConfirmed && pages.currentItem && pages.currentItem.objectName === "settings"
+                   && pages.currentItem.hasPendingEdits) {
+            event.accepted = false;
+            pages.currentItem.confirmLeave(() => {
+                closingConfirmed = true;
+                window.close();
+            });
+        }
     }
 
     Shortcut {
@@ -86,7 +110,7 @@ QQC.ApplicationWindow {
                 spacing: 9
 
                 Image {
-                    source: "qrc:/icons/absand-mark.png"
+                    source: "qrc:/icons/absand.png"
                     Layout.preferredWidth: window.fullSidebar ? 55 : 48
                     Layout.preferredHeight: window.fullSidebar ? 55 : 48
                     fillMode: Image.PreserveAspectFit
@@ -128,35 +152,12 @@ QQC.ApplicationWindow {
             }
 
             NavButton {
-                id: settingsButton
                 text: qsTr("Settings")
                 glyph: WorkspaceIcon.Settings
                 selected: pages.depth > 1 && pages.currentItem.objectName === "settings"
-                onClicked: menu.open()
-
-                QQC.Menu {
-                    id: menu
-                    x: parent.width + 8
-                    QQC.MenuItem {
-                        text: qsTr("Destination settings")
-                        onTriggered: window.openSettings(false)
-                    }
-                    QQC.MenuItem {
-                        text: qsTr("Password delivery settings")
-                        onTriggered: window.openSettings(true)
-                    }
-                    QQC.MenuSeparator {}
-                    Repeater {
-                        model: Backend.languages
-                        delegate: QQC.MenuItem {
-                            required property int index
-                            required property string modelData
-                            text: modelData
-                            checkable: true
-                            checked: Backend.languageIndex === index
-                            onTriggered: Backend.languageIndex = index
-                        }
-                    }
+                onClicked: {
+                    if (!selected)
+                        window.navigate(settingsPage);
                 }
             }
         }

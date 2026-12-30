@@ -121,6 +121,7 @@ private:
     QLabel* m_languageLabel = nullptr;
     QLabel* m_sendLabel = nullptr;
     QPushButton* m_openArchiveBrowserButton = nullptr;
+    QPushButton* m_helpButton = nullptr;
     QPushButton* m_destinationSettingsButton = nullptr;
     QPushButton* m_sendSettingsButton = nullptr;
     QHash<QString, QVariantMap> m_destinationConfigCache;

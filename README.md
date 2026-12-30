@@ -15,7 +15,7 @@ Absand is a cross-platform Qt desktop application for creating encrypted ZIP and
 - the recipient (address, phone number, chat, topic, folder) is chosen in the main window,
   so a different destination needs no trip through the settings
 - configurable credentials, recipients, and message templates for every delivery plugin
-- English and Slovenian UI with a live language selector
+- English, Slovenian, German, Italian, Hungarian, Finnish, and Spanish UI with a live language selector
 - Qt Quick delivery workspace with drag and drop, encrypted archives by default,
   and an archive browser
 - Windows Explorer and Linux/KDE file-manager integration
@@ -172,6 +172,10 @@ The `-linux-amd64-widgets.deb` package provides the Qt Widgets interface.
 `Absand --qml-selftest` loads the Qt Quick window, settings pages, and archive
 browser for a headless smoke test.
 
+The **Settings** page includes the language selector, destination and password
+channel profiles, **Help**, and **About**. Open Help directly with **F1** on the
+Qt Quick interface.
+
 ## Repository layout
 
 - `src/` — application, front ends (`qml`, `ui`), models, interfaces, and core helpers
@@ -179,7 +183,7 @@ browser for a headless smoke test.
 - `plugins/destination/` — local folder, network share, FTP, SFTP, and e-mail plugins
 - `plugins/send/` — clipboard, e-mail, SMS, ntfy, Telegram, Matrix, Teams, Discord, and webhook plugins
 
-- `translations/` — English and Slovenian Qt Linguist catalogs
+- `translations/` — Qt Linguist catalogs for all seven interface languages
 - `libs/bit7z/` and `libs/7zip/` — bundled archive dependencies
 - `tests/` — plugin integration tests
 
@@ -421,11 +425,10 @@ The Windows build is a windows-subsystem (GUI) executable, so starting it never 
 
 ## Updating translations
 
-After changing user-visible strings, refresh the catalogs with Qt Linguist and review the Slovenian translations before committing:
+After changing user-visible strings, refresh the catalogs with Qt Linguist and review all affected translations before committing:
 
 ```bash
-lupdate src plugins -no-obsolete \
-  -ts translations/absand_en_US.ts translations/absand_sl_SI.ts
+lupdate src plugins -no-obsolete -locations none -ts translations/absand_*.ts
 linguist translations/absand_sl_SI.ts
 ```
 

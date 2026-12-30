@@ -20,7 +20,7 @@ public:
     // PluginInterface
     QString name() const override { return "Clipboard"; }
     QString version() const override { return "1.0.0"; }
-    QString description() const override { return "Copy password to system clipboard"; }
+    QString description() const override { return tr("Copy password to system clipboard"); }
     QVariantMap metadata() const override {
         QVariantMap meta;
         meta["name"] = name();

@@ -22,10 +22,10 @@ public:
     ~ZipPlugin();
     
     // PluginInterface
-    QString name() const override { return "ZIP Archive"; }
+    QString name() const override { return tr("ZIP Archive"); }
     QString version() const override { return "1.0.0"; }
     QString description() const override { 
-        return "ZIP compression with AES-256 encryption support"; 
+        return tr("ZIP compression with AES-256 encryption support");
     }
     QVariantMap metadata() const override {
         QVariantMap meta;

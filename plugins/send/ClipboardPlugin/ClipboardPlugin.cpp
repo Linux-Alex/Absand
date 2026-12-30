@@ -14,7 +14,7 @@ void ClipboardPlugin::send(const QString& password,
     Q_UNUSED(config);
     if (password.isEmpty()) {
         if (resultCallback) {
-            resultCallback(false, "Cannot copy an empty password");
+            resultCallback(false, tr("Cannot copy an empty password"));
         }
         return;
     }
@@ -22,6 +22,6 @@ void ClipboardPlugin::send(const QString& password,
     qDebug() << "Password copied to clipboard";
     
     if (resultCallback) {
-        resultCallback(true, "Password copied to clipboard!");
+        resultCallback(true, tr("Password copied to clipboard!"));
     }
 }

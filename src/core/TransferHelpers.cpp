@@ -36,7 +36,7 @@ bool copyFileToFolder(const QString& sourcePath, const QString& targetFolder, QS
     QFileInfo sourceInfo(sourcePath);
     if (!sourceInfo.exists() || !sourceInfo.isFile()) {
         if (errorMessage) {
-            *errorMessage = QStringLiteral("Source file does not exist: %1").arg(sourcePath);
+            *errorMessage = QCoreApplication::translate("TransferHelpers", "Source file does not exist: %1").arg(sourcePath);
         }
         return false;
     }
@@ -44,7 +44,7 @@ bool copyFileToFolder(const QString& sourcePath, const QString& targetFolder, QS
     QDir dir(targetFolder);
     if (!dir.exists() && !QDir().mkpath(targetFolder)) {
         if (errorMessage) {
-            *errorMessage = QStringLiteral("Could not create target folder: %1").arg(targetFolder);
+            *errorMessage = QCoreApplication::translate("TransferHelpers", "Could not create target folder: %1").arg(targetFolder);
         }
         return false;
     }
@@ -62,7 +62,7 @@ bool copyFileToFolder(const QString& sourcePath, const QString& targetFolder, QS
     QSaveFile destination(destinationPath);
     const auto copyFailed = [&] {
         if (errorMessage) {
-            *errorMessage = QStringLiteral("Failed to copy %1 to %2").arg(sourcePath, destinationPath);
+            *errorMessage = QCoreApplication::translate("TransferHelpers", "Failed to copy %1 to %2").arg(sourcePath, destinationPath);
         }
         return false;
     };
@@ -104,7 +104,7 @@ bool uploadWithCurl(const QStringList& arguments, QString* errorMessage, int tim
     process.start(curl, finalArguments);
     if (!process.waitForStarted(3000)) {
         if (errorMessage) {
-            *errorMessage = QStringLiteral("Could not start curl (%1): %2")
+            *errorMessage = QCoreApplication::translate("TransferHelpers", "Could not start curl (%1): %2")
                                 .arg(curl, process.errorString());
         }
         return false;
@@ -114,7 +114,7 @@ bool uploadWithCurl(const QStringList& arguments, QString* errorMessage, int tim
         process.kill();
         process.waitForFinished(2000);
         if (errorMessage) {
-            *errorMessage = QStringLiteral("The upload timed out after %1 minute(s).")
+            *errorMessage = QCoreApplication::translate("TransferHelpers", "The upload timed out after %1 minute(s).")
                                 .arg(qMax(1, timeoutMs / 60000));
         }
         return false;
@@ -124,7 +124,7 @@ bool uploadWithCurl(const QStringList& arguments, QString* errorMessage, int tim
         if (errorMessage) {
             *errorMessage = QString::fromLocal8Bit(process.readAllStandardError()).trimmed();
             if (errorMessage->isEmpty()) {
-                *errorMessage = QStringLiteral("curl failed with exit code %1").arg(process.exitCode());
+                *errorMessage = QCoreApplication::translate("TransferHelpers", "curl failed with exit code %1").arg(process.exitCode());
             }
         }
         return false;

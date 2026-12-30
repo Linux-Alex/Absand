@@ -4,8 +4,15 @@
 Type=Application
 Name=Absand
 Comment=Open and create encrypted archives
+Comment[sl]=Odprite in ustvarite šifrirane arhive
+Comment[de]=Verschlüsselte Archive öffnen und erstellen
+Comment[it]=Apri e crea archivi cifrati
+Comment[hu]=Titkosított archívumok megnyitása és létrehozása
+Comment[fi]=Avaa ja luo salattuja arkistoja
+Comment[es]=Abrir y crear archivos comprimidos cifrados
 Exec=Absand %F
 Icon=absand
+StartupWMClass=Absand
 Terminal=false
 Categories=Utility;Archiving;Qt;
 MimeType=application/zip;application/x-7z-compressed;

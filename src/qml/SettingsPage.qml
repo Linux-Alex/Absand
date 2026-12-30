@@ -7,55 +7,20 @@ import QtQuick.Layouts
 WorkspacePage {
     id: page
     objectName: "settings"
+
+    enum Section { General, Destinations, PasswordChannels, Help, About }
+
+    property int section: SettingsPage.General
     property string initialKey: ""
+    property var pendingAction: null
+    readonly property bool hasPendingEdits: settingsCard.item !== null && settingsCard.item.hasChanges === true
 
-    property bool sendMode: true
-    property var plugins: []
-    property int pluginIndex: -1
-    property var profiles: []
-    property string profile: ""
-    property var values: ({})
-    property string message: ""
-    property bool messageIsError: false
-    readonly property var selectedPlugin: pluginIndex >= 0 ? plugins[pluginIndex] : null
-
-    function reload(preferredKey) {
-        const key = preferredKey || (selectedPlugin ? selectedPlugin.key : "");
-        // Recreate the model before setting its selection. A ComboBox can
-        // reset its index when a new model replaces the old one.
-        pluginIndex = -1;
-        plugins = Backend.pluginSettings(sendMode);
-        if (plugins.length > 0)
-            pluginIndex = Math.max(0, plugins.findIndex(option => option.key === key));
-        loadPlugin();
-    }
-
-    function loadPlugin() {
-        profile = "";
-        profiles = selectedPlugin ? selectedPlugin.profiles : [];
-        profile = selectedPlugin ? selectedPlugin.activeProfile : "";
-        loadValues();
-        message = "";
-    }
-
-    function loadValues() {
-        values = selectedPlugin ? Backend.profileValues(sendMode, selectedPlugin.key, profile) : {};
-    }
-
-    Component.onCompleted: reload(initialKey)
-
-    function save() {
-        if (plugins.length === 0) {
-            return;
-        }
-        var error = Backend.saveProfileValues(sendMode, plugins[pluginIndex].key, profile, values);
-        if (error.length > 0) {
-            page.message = error;
-            page.messageIsError = true;
+    function confirmLeave(action) {
+        if (hasPendingEdits) {
+            pendingAction = action;
+            discardDialog.open();
         } else {
-            page.reload();
-            page.message = qsTr("Settings saved.");
-            page.messageIsError = false;
+            action();
         }
     }
 
@@ -63,164 +28,204 @@ WorkspacePage {
         width: parent.width
         spacing: 14
 
-        RowLayout {
-            Layout.fillWidth: true
-            QQC.Label {
-                Layout.fillWidth: true
-                text: page.sendMode ? qsTr("Password delivery settings") : qsTr("Destination settings")
-                font.pixelSize: 30
-                font.weight: Font.Bold
-                wrapMode: Text.WordWrap
-            }
-            ActionButton {
-                text: qsTr("Save")
-                highlighted: true
-                enabled: page.plugins.length > 0
-                onClicked: page.save()
-            }
-        }
-
         QQC.Label {
             Layout.fillWidth: true
-            visible: page.message.length > 0
-            color: page.messageIsError ? "#9b3228" : "#365b48"
-            text: page.message
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
+            text: qsTr("Settings")
+            font.pixelSize: 30
+            font.weight: Font.Bold
         }
 
-        RowLayout {
+        Flow {
             Layout.fillWidth: true
-            QQC.Label { text: page.sendMode ? qsTr("Channel") : qsTr("Destination") }
-            ChoiceField {
-                objectName: "settingsPluginChoice"
-                Layout.fillWidth: true
-                model: page.plugins
-                textRole: "name"
-                valueRole: "key"
-                currentIndex: page.pluginIndex
-                onActivated: (index) => page.reload(page.plugins[index].key)
-            }
-        }
+            spacing: 7
 
-        RowLayout {
-            Layout.fillWidth: true
-            QQC.Label { text: qsTr("Profile") }
-            ChoiceField {
-                Layout.fillWidth: true
-                model: page.profiles
-                currentIndex: Math.max(0, page.profiles.indexOf(page.profile))
-                onActivated: (index) => {
-                    page.profile = page.profiles[index];
-                    Backend.selectProfile(page.sendMode, page.plugins[page.pluginIndex].key, page.profile);
-                    page.loadValues();
-                    page.message = "";
+            Repeater {
+                model: [
+                    qsTr("General"), qsTr("Destinations"), qsTr("Password channels"),
+                    qsTr("Help"), qsTr("About")
+                ]
+                delegate: ActionButton {
+                    required property int index
+                    required property string modelData
+                    text: modelData
+                    highlighted: page.section === index
+                    onClicked: {
+                        if (page.section !== index) {
+                            page.confirmLeave(() => {
+                                page.initialKey = "";
+                                page.section = index;
+                            });
+                        }
+                    }
                 }
             }
-            ActionButton {
-                text: qsTr("New")
-                onClicked: {
-                    nameDialog.renaming = false;
-                    nameDialog.open();
-                }
-            }
-            ActionButton {
-                text: qsTr("Rename")
-                enabled: page.profiles.length > 0
-                onClicked: {
-                    nameDialog.renaming = true;
-                    nameDialog.open();
-                }
-            }
-            ActionButton {
-                text: qsTr("Delete")
-                enabled: page.profiles.length > 1
-                onClicked: deleteDialog.open()
-            }
         }
 
-        QQC.MenuSeparator { Layout.fillWidth: true }
-
-        SchemaForm {
-            id: form
+        QQC.Pane {
             Layout.fillWidth: true
-            schema: page.selectedPlugin ? page.selectedPlugin.schema : []
-            values: page.values
-            onEdited: (key, value) => {
-                page.values = Object.assign({}, page.values, { [key]: value });
-                page.message = "";
+            padding: page.width > 550 ? 20 : 13
+            background: Rectangle {
+                radius: 9
+                color: "#f8fafd"
+                border.color: page.palette.mid
             }
-        }
 
-
-    }
-
-    QQC.Dialog {
-        id: nameDialog
-        property bool renaming: false
-        title: renaming ? qsTr("Rename profile") : qsTr("New profile")
-        modal: true
-        parent: QQC.Overlay.overlay
-        anchors.centerIn: parent
-        width: Math.min(parent.width - 48, 400)
-        standardButtons: QQC.Dialog.Ok | QQC.Dialog.Cancel
-
-        onOpened: {
-            nameField.text = nameDialog.renaming ? page.profile : "";
-            nameField.forceActiveFocus();
-        }
-        onAccepted: {
-            if (page.plugins.length === 0) {
-                return;
-            }
-            var key = page.plugins[page.pluginIndex].key;
-            var error = nameDialog.renaming
-                ? Backend.renameProfile(page.sendMode, key, page.profile, nameField.text)
-                : Backend.createProfile(page.sendMode, key, nameField.text, page.profile);
-            if (error.length > 0) {
-                page.message = error;
-                page.messageIsError = true;
-            } else {
-                page.reload();
-            }
-        }
-
-        contentItem: ColumnLayout {
-            InputField {
-                id: nameField
-                Layout.fillWidth: true
-                placeholderText: qsTr("Profile name")
+            contentItem: Loader {
+                id: settingsCard
+                sourceComponent: {
+                    switch (page.section) {
+                    case SettingsPage.Destinations: return destinationSettings;
+                    case SettingsPage.PasswordChannels: return passwordSettings;
+                    case SettingsPage.Help: return helpContent;
+                    case SettingsPage.About: return aboutContent;
+                    default: return generalContent;
+                    }
+                }
             }
         }
     }
 
+    Component {
+        id: generalContent
+
+        ColumnLayout {
+            spacing: 12
+
+            SectionTitle { text: qsTr("General") }
+            QQC.Label { text: qsTr("Interface language"); font.weight: Font.DemiBold }
+            ChoiceField {
+                Layout.fillWidth: true
+                model: Backend.languages
+                currentIndex: Backend.languageIndex
+                onActivated: (index) => Backend.languageIndex = index
+                Accessible.name: qsTr("Interface language")
+            }
+        }
+    }
+
+    Component {
+        id: destinationSettings
+        ProfileSettings { sendMode: false; initialKey: page.initialKey }
+    }
+
+    Component {
+        id: passwordSettings
+        ProfileSettings { sendMode: true; initialKey: page.initialKey }
+    }
+
+    Component {
+        id: helpContent
+
+        ColumnLayout {
+            spacing: 12
+
+            SectionTitle { text: qsTr("Prepare and send a delivery") }
+            Paragraph {
+                text: qsTr("Add files or folders, choose ZIP or 7z, and select where the archive should go. Absand generates a password for encrypted archives. Keep the password if you need to open the archive later.")
+            }
+            Paragraph {
+                text: qsTr("Choose a separate password channel, or copy the password from the result window and share it yourself. If a transfer fails, Absand keeps the local archive and skips password delivery.")
+            }
+            SectionTitle { text: qsTr("Open an archive") }
+            Paragraph {
+                text: qsTr("In the archive browser, open a ZIP or 7z file, enter its password if prompted, then select the items you want to extract.")
+            }
+            SectionTitle { text: qsTr("Set up delivery profiles") }
+            Paragraph {
+                text: qsTr("Use Destinations or Password channels to set up a service. Save its settings, then choose the profile and recipient when preparing a delivery.")
+            }
+            ActionButton {
+                text: qsTr("Read the online guide")
+                onClicked: Qt.openUrlExternally("https://github.com/Linux-Alex/Absand#readme")
+            }
+        }
+    }
+
+    Component {
+        id: aboutContent
+
+        ColumnLayout {
+            spacing: 13
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 12
+
+                Image {
+                    source: "qrc:/icons/absand.png"
+                    Layout.preferredWidth: 62
+                    Layout.preferredHeight: 62
+                    fillMode: Image.PreserveAspectFit
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    SectionTitle { text: qsTr("About Absand") }
+                    Paragraph { text: qsTr("Version %1").arg(Backend.applicationVersion) }
+                }
+            }
+
+            Paragraph {
+                text: qsTr("Absand packages files in encrypted archives and delivers their passwords through a separate channel.")
+            }
+
+            Flow {
+                Layout.fillWidth: true
+                spacing: 7
+                ActionButton {
+                    text: qsTr("Source code")
+                    onClicked: Qt.openUrlExternally("https://github.com/Linux-Alex/Absand")
+                }
+                ActionButton {
+                    text: qsTr("Report an issue")
+                    onClicked: Qt.openUrlExternally("https://github.com/Linux-Alex/Absand/issues")
+                }
+                ActionButton {
+                    text: qsTr("License")
+                    onClicked: Qt.openUrlExternally("https://github.com/Linux-Alex/Absand/blob/main/LICENSE")
+                }
+            }
+        }
+    }
+
     QQC.Dialog {
-        id: deleteDialog
-        title: qsTr("Delete profile")
+        id: discardDialog
+        title: qsTr("Discard changes?")
         modal: true
         parent: QQC.Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(parent.width - 48, 400)
-        standardButtons: QQC.Dialog.Ok | QQC.Dialog.Cancel
+        width: parent ? Math.min(parent.width - 36, 420) : 420
 
-        onAccepted: {
-            if (page.plugins.length === 0) {
-                return;
+        contentItem: Paragraph {
+            text: qsTr("This profile has unsaved changes.")
+        }
+        footer: QQC.DialogButtonBox {
+            ActionButton {
+                text: qsTr("Keep editing")
+                onClicked: discardDialog.close()
             }
-            var error = Backend.deleteProfile(page.sendMode, page.plugins[page.pluginIndex].key, page.profile);
-            if (error.length > 0) {
-                page.message = error;
-                page.messageIsError = true;
-            } else {
-                page.reload();
+            ActionButton {
+                text: qsTr("Discard changes")
+                onClicked: {
+                    const action = page.pendingAction;
+                    discardDialog.close();
+                    if (action)
+                        action();
+                }
             }
         }
+        onClosed: page.pendingAction = null
+    }
 
-        contentItem: QQC.Label {
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            textFormat: Text.PlainText
-            text: qsTr("Delete the profile \"%1\"?").arg(page.profile)
-        }
+    component SectionTitle: QQC.Label {
+        Layout.fillWidth: true
+        font.pixelSize: 21
+        font.weight: Font.DemiBold
+        wrapMode: Text.WordWrap
+    }
+
+    component Paragraph: QQC.Label {
+        Layout.fillWidth: true
+        textFormat: Text.PlainText
+        wrapMode: Text.WordWrap
     }
 }

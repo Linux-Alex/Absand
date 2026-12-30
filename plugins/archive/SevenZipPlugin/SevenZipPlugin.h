@@ -19,10 +19,10 @@ public:
     ~SevenZipPlugin();
 
     // PluginInterface
-    QString name() const override { return "7z Archive"; }
+    QString name() const override { return tr("7z Archive"); }
     QString version() const override { return "1.0.0"; }
     QString description() const override { 
-        return "7z archive format with AES-256 encryption support"; 
+        return tr("7z archive format with AES-256 encryption support");
     }
     QVariantMap metadata() const override {
         QVariantMap meta;

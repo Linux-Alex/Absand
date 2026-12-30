@@ -8,6 +8,8 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QIcon>
+#include <QLibraryInfo>
+#include <QLocale>
 #include <QTranslator>
 
 #include <cstdio>
@@ -78,9 +80,19 @@ void installFileLogger()
 void installFileLogger() {}
 #endif
 
-bool loadLanguage(QApplication& app, QTranslator& translator, const QString& locale)
+bool loadLanguage(QApplication& app, QTranslator& translator, QTranslator& qtTranslator,
+                  const QString& locale)
 {
     app.removeTranslator(&translator);
+    app.removeTranslator(&qtTranslator);
+    QLocale::setDefault(QLocale(locale));
+    const QString qtTranslations = QLibraryInfo::path(QLibraryInfo::TranslationsPath);
+    if (locale != QStringLiteral("en_US")
+        && (qtTranslator.load(QLocale(locale), QStringLiteral("qtbase"), QStringLiteral("_"), qtTranslations)
+            || qtTranslator.load(QLocale(locale), QStringLiteral("qtbase"), QStringLiteral("_"),
+                                 QDir(app.applicationDirPath()).filePath(QStringLiteral("translations"))))) {
+        app.installTranslator(&qtTranslator);
+    }
     if (locale == QStringLiteral("en_US")) return true;
     const QString fileName = QStringLiteral("absand_%1.qm").arg(locale);
     const QStringList roots{
@@ -147,7 +159,8 @@ int main(int argc, char* argv[])
     qInfo() << "Absand" << QCoreApplication::applicationVersion() << "starting (Qt Quick frontend)";
 
     QTranslator translator;
-    loadLanguage(app, translator, UserConfig::language());
+    QTranslator qtTranslator;
+    loadLanguage(app, translator, qtTranslator, UserConfig::language());
 
     QQuickStyle::setStyle(QStringLiteral("Fusion"));
 
@@ -158,8 +171,8 @@ int main(int argc, char* argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("Backend"), &backend);
     engine.rootContext()->setContextProperty(QStringLiteral("Browser"), &browser);
 
-    QObject::connect(&backend, &AppBackend::languageChanged, &app, [&app, &translator, &engine]() {
-        loadLanguage(app, translator, UserConfig::language());
+    QObject::connect(&backend, &AppBackend::languageChanged, &app, [&app, &translator, &qtTranslator, &engine]() {
+        loadLanguage(app, translator, qtTranslator, UserConfig::language());
         engine.retranslate();
     });
 
@@ -244,7 +257,7 @@ int main(int argc, char* argv[])
             QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qt/qml/Absand/SettingsPage.qml")));
             const QString key = sendMode ? QStringLiteral("telegram") : QStringLiteral("local_folder");
             QObject* page = component.createWithInitialProperties({
-                { QStringLiteral("sendMode"), sendMode },
+                { QStringLiteral("section"), sendMode ? 2 : 1 },
                 { QStringLiteral("initialKey"), key },
             });
             if (!page) {
@@ -259,6 +272,25 @@ int main(int argc, char* argv[])
             }
             delete page;
         }
+        for (const int section : { 0, 3, 4 }) {
+            QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qt/qml/Absand/SettingsPage.qml")));
+            QObject* page = component.createWithInitialProperties({{ QStringLiteral("section"), section }});
+            ok = ok && page;
+            delete page;
+        }
+        for (const auto& language : UserConfig::supportedLanguages()) {
+            if (!loadLanguage(app, translator, qtTranslator, language.first)) {
+                ok = false;
+            }
+            engine.retranslate();
+            const QString label = QCoreApplication::translate("SettingsPage", "Interface language");
+            if (language.first != QStringLiteral("en_US") && label == QStringLiteral("Interface language")) {
+                qWarning().noquote() << "Missing translated settings label for" << language.first;
+                ok = false;
+            }
+        }
+        loadLanguage(app, translator, qtTranslator, UserConfig::language());
+        engine.retranslate();
         QCoreApplication::processEvents();
         ok = ok && !qmlWarnings;
         qInfo() << "QML self test" << (ok ? "passed" : "failed");
@@ -285,7 +317,8 @@ int main(int argc, char *argv[])
     qInfo() << "Absand" << QCoreApplication::applicationVersion() << "starting";
 
     QTranslator translator;
-    loadLanguage(app, translator, UserConfig::language());
+    QTranslator qtTranslator;
+    loadLanguage(app, translator, qtTranslator, UserConfig::language());
 
     QStringList arguments = app.arguments();
     if (handleVersionArgument(arguments)) {
@@ -305,8 +338,8 @@ int main(int argc, char *argv[])
     qDebug() << "Absand starting with" << inputPaths.size() << "input path(s)";
     MainDialog dialog(inputPaths);
     QObject::connect(&dialog, &MainDialog::languageChangeRequested, &app,
-                     [&app, &translator](const QString& locale) {
-        loadLanguage(app, translator, locale);
+                     [&app, &translator, &qtTranslator](const QString& locale) {
+        loadLanguage(app, translator, qtTranslator, locale);
         const auto widgets = app.topLevelWidgets();
         for (QWidget* widget : widgets) {
             QEvent event(QEvent::LanguageChange);

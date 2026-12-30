@@ -280,6 +280,19 @@ void UserConfig::saveSendConfig(const QString& pluginKey, const QVariantMap& con
     saveProfile(ConfigKind::Send, pluginKey, activeProfile(ConfigKind::Send, pluginKey), config);
 }
 
+QList<QPair<QString, QString>> UserConfig::supportedLanguages()
+{
+    return {
+        { QStringLiteral("en_US"), QStringLiteral("English") },
+        { QStringLiteral("sl_SI"), QStringLiteral("Slovenščina") },
+        { QStringLiteral("de_DE"), QStringLiteral("Deutsch") },
+        { QStringLiteral("it_IT"), QStringLiteral("Italiano") },
+        { QStringLiteral("hu_HU"), QStringLiteral("Magyar") },
+        { QStringLiteral("fi_FI"), QStringLiteral("Suomi") },
+        { QStringLiteral("es_ES"), QStringLiteral("Español") },
+    };
+}
+
 QString UserConfig::language()
 {
     return loadMap(QDir(appConfigRoot()).filePath("appearance.json"))

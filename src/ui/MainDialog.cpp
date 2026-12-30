@@ -196,8 +196,9 @@ void MainDialog::setupAppearanceBar()
 
     m_languageLabel = new QLabel(tr("Language"), appearanceFrame);
     m_languageCombo = new QComboBox(appearanceFrame);
-    m_languageCombo->addItem(tr("English"), QStringLiteral("en_US"));
-    m_languageCombo->addItem(tr("Slovenian"), QStringLiteral("sl_SI"));
+    for (const auto& language : UserConfig::supportedLanguages()) {
+        m_languageCombo->addItem(language.second, language.first);
+    }
     m_languageCombo->setCurrentIndex(qMax(0, m_languageCombo->findData(UserConfig::language())));
 
     m_openArchiveBrowserButton = new QPushButton(tr("Open Archive Browser..."), appearanceFrame);
@@ -209,6 +210,23 @@ void MainDialog::setupAppearanceBar()
     layout->addWidget(m_languageCombo, 0);
     layout->addStretch(1);
     layout->addWidget(m_openArchiveBrowserButton);
+
+    m_helpButton = new QPushButton(tr("Help"), appearanceFrame);
+    m_helpButton->setAutoDefault(false);
+    layout->addWidget(m_helpButton);
+    connect(m_helpButton, &QPushButton::clicked, this, [this] {
+        QMessageBox help(this);
+        help.setWindowTitle(tr("About Absand"));
+        help.setIconPixmap(windowIcon().pixmap(48, 48));
+        help.setText(tr("Version %1").arg(QCoreApplication::applicationVersion()));
+        help.setInformativeText(tr("Add files or folders, select an archive destination, and send the password through a separate channel."));
+        auto* guide = help.addButton(tr("Read the online guide"), QMessageBox::ActionRole);
+        help.addButton(tr("Close"), QMessageBox::RejectRole);
+        help.exec();
+        if (help.clickedButton() == guide) {
+            QDesktopServices::openUrl(QUrl(QStringLiteral("https://github.com/Linux-Alex/Absand#readme")));
+        }
+    });
 
     ui->verticalLayout->insertWidget(0, appearanceFrame);
 
@@ -279,17 +297,14 @@ void MainDialog::changeEvent(QEvent* event)
         setWindowTitle(tr("Absand %1 - Secure Archive Sender").arg(QCoreApplication::applicationVersion()));
         if (m_themeLabel) m_themeLabel->setText(tr("Theme"));
         if (m_languageLabel) m_languageLabel->setText(tr("Language"));
+        if (m_helpButton) m_helpButton->setText(tr("Help"));
         if (m_openArchiveBrowserButton) m_openArchiveBrowserButton->setText(tr("Open Archive Browser..."));
         if (m_destinationSettingsButton) m_destinationSettingsButton->setText(tr("Configure..."));
         if (m_sendLabel) m_sendLabel->setText(tr("Send password via:"));
         if (m_sendSettingsButton) m_sendSettingsButton->setText(tr("Configure channels..."));
         if (m_sendProfileLabel) m_sendProfileLabel->setText(tr("Profile:"));
         if (m_destinationProfileLabel) m_destinationProfileLabel->setText(tr("Profile:"));
-        if (m_languageCombo) {
-            const QSignalBlocker blocker(m_languageCombo);
-            m_languageCombo->setItemText(0, tr("English"));
-            m_languageCombo->setItemText(1, tr("Slovenian"));
-        }
+
         if (m_sendCombo) m_sendCombo->setItemText(0, tr("Do not send"));
         updateInputSummary();
         updateArchiveInfo();

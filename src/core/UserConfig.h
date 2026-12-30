@@ -3,6 +3,8 @@
 #ifndef USERCONFIG_H
 #define USERCONFIG_H
 
+#include <QList>
+#include <QPair>
 #include <QString>
 #include <QStringList>
 #include <QVariantMap>
@@ -53,6 +55,7 @@ public:
     static QVariantMap loadSendConfig(const QString& pluginKey);
     static void saveSendConfig(const QString& pluginKey, const QVariantMap& config);
 
+    static QList<QPair<QString, QString>> supportedLanguages();
     static QString language();
     static void saveLanguage(const QString& locale);
 };

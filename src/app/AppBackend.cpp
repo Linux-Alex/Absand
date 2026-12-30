@@ -119,16 +119,6 @@ QString sanitizeBaseName(QString name)
     return name.isEmpty() ? QStringLiteral("absand") : name;
 }
 
-QStringList defaultLanguages()
-{
-    return { QStringLiteral("English"), QStringLiteral("Slovenian") };
-}
-
-QStringList languageLocales()
-{
-    return { QStringLiteral("en_US"), QStringLiteral("sl_SI") };
-}
-
 } // namespace
 
 AppBackend::AppBackend(QObject* parent)
@@ -1463,22 +1453,35 @@ QString AppBackend::applicationVersion() const
 
 QStringList AppBackend::languages() const
 {
-    return defaultLanguages();
+    QStringList names;
+    for (const auto& language : UserConfig::supportedLanguages()) {
+        names.append(language.second);
+    }
+    return names;
 }
 
 int AppBackend::languageIndex() const
 {
     const QString locale = UserConfig::language();
-    const int index = languageLocales().indexOf(locale);
-    return index < 0 ? 0 : index;
+    const auto languages = UserConfig::supportedLanguages();
+    for (int index = 0; index < languages.size(); ++index) {
+        if (languages.at(index).first == locale) {
+            return index;
+        }
+    }
+    return 0;
 }
 
 void AppBackend::setLanguageIndex(int index)
 {
-    const QStringList locales = languageLocales();
-    if (index < 0 || index >= locales.size()) {
+    const auto languages = UserConfig::supportedLanguages();
+    if (index < 0 || index >= languages.size() || index == languageIndex()) {
         return;
     }
-    UserConfig::saveLanguage(locales.at(index));
+    UserConfig::saveLanguage(languages.at(index).first);
     emit languageChanged();
+    emit inputChanged();
+    emit formatChanged();
+    emit destinationChanged();
+    emit channelChanged();
 }

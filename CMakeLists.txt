@@ -164,7 +164,7 @@ add_executable(Absand
 qt_add_resources(Absand "absand_icons"
     PREFIX "/"
     BASE "${CMAKE_CURRENT_SOURCE_DIR}/assets"
-    FILES assets/icons/absand.png assets/icons/absand-mark.png assets/icons/workspace.png
+    FILES assets/icons/absand.png assets/icons/workspace.png
 )
 
 # Without the GUI subsystem Windows starts Absand with a console window next to
@@ -196,6 +196,7 @@ if(ABSAND_USE_QUICK)
         src/qml/Main.qml
         src/qml/SchemaForm.qml
         src/qml/SettingsPage.qml
+        src/qml/ProfileSettings.qml
         src/qml/ArchiveBrowserPage.qml
         src/qml/WorkspacePage.qml
         src/qml/WorkspaceIcon.qml
@@ -243,6 +244,11 @@ target_compile_definitions(Absand PRIVATE ABSAND_VERSION="${PROJECT_VERSION}")
 set(TRANSLATION_TS_FILES
     "${CMAKE_CURRENT_SOURCE_DIR}/translations/absand_en_US.ts"
     "${CMAKE_CURRENT_SOURCE_DIR}/translations/absand_sl_SI.ts"
+    "${CMAKE_CURRENT_SOURCE_DIR}/translations/absand_de_DE.ts"
+    "${CMAKE_CURRENT_SOURCE_DIR}/translations/absand_it_IT.ts"
+    "${CMAKE_CURRENT_SOURCE_DIR}/translations/absand_hu_HU.ts"
+    "${CMAKE_CURRENT_SOURCE_DIR}/translations/absand_fi_FI.ts"
+    "${CMAKE_CURRENT_SOURCE_DIR}/translations/absand_es_ES.ts"
 )
 set(TRANSLATION_QM_FILES)
 foreach(TS_FILE IN LISTS TRANSLATION_TS_FILES)
@@ -450,18 +456,11 @@ if(UNIX AND NOT APPLE)
     set(DESKTOP_FILE "${CMAKE_BINARY_DIR}/absand.desktop")
     set(APP_DESKTOP_FILE "${CMAKE_BINARY_DIR}/Absand.desktop")
 
-    # Create the desktop file directly
-    file(WRITE "${DESKTOP_FILE}" "[Desktop Entry]\n")
-    file(APPEND "${DESKTOP_FILE}" "Type=Service\n")
-    file(APPEND "${DESKTOP_FILE}" "ServiceTypes=KonqPopupMenu/Plugin\n")
-    file(APPEND "${DESKTOP_FILE}" "MimeType=all/all;inode/directory;\n")
-    file(APPEND "${DESKTOP_FILE}" "Actions=sendWithAbsand;\n")
-    file(APPEND "${DESKTOP_FILE}" "X-KDE-Priority=TopLevel\n")
-    file(APPEND "${DESKTOP_FILE}" "X-KDE-StartupNotify=true\n\n")
-    file(APPEND "${DESKTOP_FILE}" "[Desktop Action sendWithAbsand]\n")
-    file(APPEND "${DESKTOP_FILE}" "Name=Send with Absand\n")
-    file(APPEND "${DESKTOP_FILE}" "Icon=absand\n")
-    file(APPEND "${DESKTOP_FILE}" "Exec=Absand %F\n")
+    configure_file(
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/linux/absand.desktop.in"
+        "${DESKTOP_FILE}"
+        @ONLY
+    )
 
     install(FILES "${DESKTOP_FILE}"
         DESTINATION "share/kio/servicemenus"
@@ -477,6 +476,7 @@ if(UNIX AND NOT APPLE)
         DESTINATION "share/applications"
     )
     install(FILES assets/icons/absand.png DESTINATION "share/icons/hicolor/256x256/apps")
+    install(FILES assets/icons/absand.svg DESTINATION "share/icons/hicolor/scalable/apps")
 endif()
 
 # ============================================
@@ -501,6 +501,7 @@ if(UNIX AND NOT APPLE)
     set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
     set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
     set(CPACK_DEBIAN_PACKAGE_DEPENDS "curl")
+    set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "qt6-translations-l10n")
     if(ABSAND_USE_QUICK)
         # QML imports are loaded at runtime and are invisible to shlibdeps.
         string(JOIN ", " CPACK_DEBIAN_PACKAGE_DEPENDS curl
