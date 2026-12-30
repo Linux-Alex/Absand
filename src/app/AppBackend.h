@@ -12,6 +12,7 @@ class FilePathListModel;
 
 #include <QObject>
 #include <QStringList>
+#include <QUrl>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -72,7 +73,7 @@ public:
     Q_PROPERTY(QString destinationTargetPlaceholder READ destinationTargetPlaceholder
                    NOTIFY destinationChanged)
     Q_PROPERTY(QString destinationTarget READ destinationTarget
-                   WRITE setDestinationTarget NOTIFY destinationChanged)
+                   WRITE setDestinationTarget NOTIFY destinationTargetChanged)
 
     // Password delivery channel, profile and recipient
     Q_PROPERTY(QVariantList channels READ channels NOTIFY channelChanged)
@@ -86,7 +87,7 @@ public:
     Q_PROPERTY(QString channelRecipientPlaceholder READ channelRecipientPlaceholder
                    NOTIFY channelChanged)
     Q_PROPERTY(QString channelRecipient READ channelRecipient
-                   WRITE setChannelRecipient NOTIFY channelChanged)
+                   WRITE setChannelRecipient NOTIFY channelRecipientChanged)
 
     // Progress and result
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
@@ -169,7 +170,9 @@ public:
     int languageIndex() const;
     void setLanguageIndex(int index);
 
-    Q_INVOKABLE void addFiles(const QStringList& paths);
+    void addFiles(const QStringList& paths);
+    Q_INVOKABLE void addLocalUrls(const QList<QUrl>& urls);
+    Q_INVOKABLE QString localPath(const QUrl& url) const;
     Q_INVOKABLE void removeFile(int row);
     Q_INVOKABLE void clearFiles();
     Q_INVOKABLE void generatePassword();
@@ -200,7 +203,9 @@ signals:
     void passwordChanged();
     void outputChanged();
     void destinationChanged();
+    void destinationTargetChanged();
     void channelChanged();
+    void channelRecipientChanged();
     void busyChanged();
     void progressChanged();
     void statusChanged();
@@ -226,10 +231,11 @@ private:
     void setStatus(const QString& text);
     void setProgress(int value);
     void setBusy(bool busy);
-    void buildResult(bool archiveCreated, bool transferSucceeded, const QString& transferError,
+    void buildResult(bool transferSucceeded, const QString& transferError,
                      bool deliverySucceeded, const QString& deliveryError, const QString& shareLink,
                      const QString& archivePath);
-    QString sanitizedBaseName() const;
+    void updateInputs();
+    void syncActiveProfile(bool sendMode, const QString& key);
 
     PluginManager m_pluginManager;
     FilePathListModel* m_inputModel = nullptr;
@@ -252,7 +258,6 @@ private:
     QString m_channelProfile;
     QString m_channelRecipientOverride;
     QString m_lastShareLink;
-    bool m_trackedOutputName = true;
 
     bool m_busy = false;
     int m_progress = 0;

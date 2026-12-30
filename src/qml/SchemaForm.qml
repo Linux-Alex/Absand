@@ -33,7 +33,7 @@ ColumnLayout {
     FolderDialog {
         id: directoryDialog
         property string targetKey: ""
-        onAccepted: form.edited(targetKey, selectedFolder.toString().replace("file://", ""))
+        onAccepted: form.edited(targetKey, Backend.localPath(selectedFolder))
     }
 
     FileDialog {
@@ -41,7 +41,7 @@ ColumnLayout {
         property string targetKey: ""
         property bool saving: false
         fileMode: saving ? FileDialog.SaveFile : FileDialog.OpenFile
-        onAccepted: form.edited(targetKey, selectedFile.toString().replace("file://", ""))
+        onAccepted: form.edited(targetKey, Backend.localPath(selectedFile))
     }
 
     Repeater {

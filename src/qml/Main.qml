@@ -78,19 +78,19 @@ Kirigami.ApplicationWindow {
         id: filesDialog
         title: qsTr("Select files to archive")
         fileMode: FileDialog.OpenFiles
-        onAccepted: Backend.addFiles(selectedFiles)
+        onAccepted: Backend.addLocalUrls(selectedFiles)
     }
 
     FolderDialog {
         id: folderDialog
         title: qsTr("Select a folder to archive")
-        onAccepted: Backend.addFiles([selectedFolder])
+        onAccepted: Backend.addLocalUrls([selectedFolder])
     }
 
     FolderDialog {
         id: outputFolderDialog
         title: qsTr("Select the folder for the archive")
-        onAccepted: Backend.destinationFolder = selectedFolder.toString().replace("file://", "")
+        onAccepted: Backend.destinationFolder = Backend.localPath(selectedFolder)
     }
 
     Kirigami.ScrollablePage {
@@ -137,7 +137,7 @@ Kirigami.ApplicationWindow {
                         id: dropArea
                         Layout.fillWidth: true
                         Layout.preferredHeight: Kirigami.Units.gridUnit
-                        onDropped: (drop) => Backend.addFiles(drop.urls.map(url => url.toString().replace("file://", "")))
+                        onDropped: (drop) => Backend.addLocalUrls(drop.urls)
                     }
 
                     ListView {

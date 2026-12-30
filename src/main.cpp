@@ -153,6 +153,10 @@ int main(int argc, char* argv[])
     app.setOrganizationName(QStringLiteral("Absand"));
     app.setDesktopFileName(QStringLiteral("Absand"));
 
+    if (handleVersionArgument(app.arguments())) {
+        return 0;
+    }
+
     installFileLogger();
     qInfo() << "Absand" << QCoreApplication::applicationVersion() << "starting (Kirigami frontend)";
 

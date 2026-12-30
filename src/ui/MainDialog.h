@@ -91,7 +91,7 @@ private:
     void refreshInputList();
     void updateInputSummary();
     void addInputPaths(const QStringList& paths);
-    bool createArchive(const QString& outputPath, bool encrypt, const QString& password);
+    QString createArchive(const QString& outputPath, bool encrypt, const QString& password);
     QString getDefaultFileName() const;
     qint64 calculateTotalSize() const;
     void showError(const QString& message);

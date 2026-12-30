@@ -2,6 +2,8 @@
 
 #include "AppBackend.h"
 
+#include "core/ArchiveOutput.h"
+
 #include "models/FilePathListModel.h"
 #include "ui/ArchiveBrowserDialog.h"
 
@@ -22,6 +24,7 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QRandomGenerator>
+#include <QUrl>
 
 namespace {
 
@@ -151,6 +154,8 @@ AppBackend::AppBackend(QObject* parent)
     : QObject(parent)
     , m_inputModel(new FilePathListModel(this))
 {
+    connect(this, &AppBackend::destinationChanged, this, &AppBackend::destinationTargetChanged);
+    connect(this, &AppBackend::channelChanged, this, &AppBackend::channelRecipientChanged);
     m_pluginManager.loadAllPlugins();
     m_archivePlugins = m_pluginManager.archivePlugins();
     m_destinationPlugins = m_pluginManager.destinationPlugins();
@@ -168,7 +173,9 @@ AppBackend::AppBackend(QObject* parent)
     m_destinationFolder = QDir::homePath();
     reloadDestinationPlugins();
     reloadChannels();
+    setEncrypt(true);
     generatePassword();
+    m_generatedOutputFileName = defaultArchiveName();
 
     qInfo() << "Kirigami frontend ready:" << m_archivePlugins.size() << "archive,"
             << m_destinationPlugins.size() << "destination," << m_sendPlugins.size() << "channel plugins";
@@ -185,11 +192,7 @@ QAbstractItemModel* AppBackend::inputModel()
 
 QStringList AppBackend::files() const
 {
-    QStringList paths;
-    for (int row = 0; row < m_inputModel->rowCount(); ++row) {
-        paths.append(m_inputModel->pathAt(row));
-    }
-    return paths;
+    return m_inputModel->paths();
 }
 
 int AppBackend::inputCount() const
@@ -202,10 +205,7 @@ QString AppBackend::inputSummary() const
     if (inputCount() == 0) {
         return tr("No files selected. Add files or folders to archive.");
     }
-    if (inputCount() == 1) {
-        return tr("Selected: %1").arg(QFileInfo(files().first()).fileName());
-    }
-    return tr("Selected: %1 items").arg(inputCount());
+    return tr("%n item(s) selected", nullptr, inputCount());
 }
 
 QString AppBackend::totalSizeText() const
@@ -221,32 +221,52 @@ void AppBackend::addFiles(const QStringList& paths)
 {
     QStringList accepted;
     for (const QString& path : paths) {
-        const QString trimmed = path.trimmed();
-        if (trimmed.isEmpty() || !QFileInfo::exists(trimmed)) {
-            continue;
+        const QFileInfo info(path);
+        if (info.exists() && (info.isFile() || info.isDir())) {
+            accepted.append(info.absoluteFilePath());
         }
-        accepted.append(QFileInfo(trimmed).absoluteFilePath());
     }
 
-    if (accepted.isEmpty()) {
-        return;
-    }
-
+    const int oldCount = inputCount();
     m_inputModel->addPaths(accepted);
-    m_trackedOutputName = true;
-    emit inputChanged();
+    if (oldCount != inputCount()) {
+        updateInputs();
+    }
+}
+
+QString AppBackend::localPath(const QUrl& url) const
+{
+    return url.toLocalFile();
+}
+
+void AppBackend::addLocalUrls(const QList<QUrl>& urls)
+{
+    QStringList paths;
+    for (const QUrl& url : urls) {
+        paths.append(localPath(url));
+    }
+    addFiles(paths);
 }
 
 void AppBackend::removeFile(int row)
 {
-    m_inputModel->removeAt(row);
-    emit inputChanged();
+    if (row >= 0 && row < inputCount()) {
+        m_inputModel->removeAt(row);
+        updateInputs();
+    }
 }
 
 void AppBackend::clearFiles()
 {
     m_inputModel->clear();
+    updateInputs();
+}
+
+void AppBackend::updateInputs()
+{
+    m_generatedOutputFileName = defaultArchiveName();
     emit inputChanged();
+    emit outputChanged();
 }
 
 // ------------------------------------------------------------ archive options
@@ -289,7 +309,7 @@ void AppBackend::setFormatIndex(int index)
         m_encrypt = false;
         emit encryptChanged();
     }
-    m_trackedOutputName = true;
+    m_generatedOutputFileName = defaultArchiveName();
     emit formatChanged();
     emit outputChanged();
 }
@@ -365,7 +385,7 @@ void AppBackend::generatePassword()
     QString generated;
     generated.reserve(PasswordLength);
     for (int index = 0; index < PasswordLength; ++index) {
-        generated.append(charset.at(QRandomGenerator::securelySeeded().bounded(charset.size())));
+        generated.append(charset.at(QRandomGenerator::system()->bounded(static_cast<int>(charset.size()))));
     }
     m_password = generated;
     emit passwordChanged();
@@ -408,8 +428,8 @@ QString AppBackend::defaultArchiveName() const
 
 QString AppBackend::outputFileName() const
 {
-    if (m_outputFileName.isEmpty() || m_trackedOutputName) {
-        return defaultArchiveName();
+    if (m_outputFileName.isEmpty()) {
+        return m_generatedOutputFileName;
     }
     return m_outputFileName;
 }
@@ -421,7 +441,6 @@ void AppBackend::setOutputFileName(const QString& name)
         return;
     }
     m_outputFileName = trimmed;
-    m_trackedOutputName = trimmed.isEmpty() || trimmed == defaultArchiveName();
     emit outputChanged();
 }
 
@@ -432,20 +451,17 @@ QString AppBackend::destinationFolder() const
 
 void AppBackend::setDestinationFolder(const QString& folder)
 {
-    const QString cleaned = folder.trimmed();
+    const QString cleaned = folder;
     if (cleaned == m_destinationFolder) {
         return;
     }
     m_destinationFolder = cleaned;
 
-    // For a local folder destination the save folder is the destination, so the
-    // profile stores it as well and the settings dialog shows the same value.
-    if (DestinationPluginInterface* plugin = currentDestination()) {
-        if (plugin->configKey() == QStringLiteral("local_folder")) {
-            persistRecipient(ConfigKind::Destination, plugin->configKey(),
-                             QStringLiteral("targetFolder"), cleaned);
-        }
+    if (m_destinationKey == QStringLiteral("local_folder") && !cleaned.isEmpty()) {
+        persistRecipient(ConfigKind::Destination, m_destinationKey,
+                         QStringLiteral("targetFolder"), cleaned);
     }
+
 
     emit outputChanged();
     emit destinationChanged();
@@ -520,6 +536,12 @@ void AppBackend::setDestinationIndex(int index)
     const QString key = m_destinationPlugins.at(index)->configKey();
     if (key == m_destinationKey) {
         return;
+    }
+
+    if (destinationHasTarget()) {
+        const ConfigSchema schema = currentDestination()->configSchema();
+        persistRecipient(ConfigKind::Destination, m_destinationKey,
+                         schemaRecipientField(schema)->key, m_destinationTargetOverride);
     }
 
     m_destinationKey = key;
@@ -646,7 +668,7 @@ QString AppBackend::destinationTargetPlaceholder() const
 
 QString AppBackend::destinationTarget() const
 {
-    if (!m_destinationTargetOverride.isEmpty()) {
+    if (!m_destinationTargetOverride.isNull()) {
         return m_destinationTargetOverride;
     }
 
@@ -666,11 +688,11 @@ QString AppBackend::destinationTarget() const
 
 void AppBackend::setDestinationTarget(const QString& value)
 {
-    if (value == m_destinationTargetOverride) {
+    if (!m_destinationTargetOverride.isNull() && value == m_destinationTargetOverride) {
         return;
     }
-    m_destinationTargetOverride = value;
-    emit destinationChanged();
+    m_destinationTargetOverride = value.isEmpty() ? QStringLiteral("") : value;
+    emit destinationTargetChanged();
 }
 
 // ------------------------------------------------------ channel and recipient
@@ -819,7 +841,7 @@ QString AppBackend::channelRecipientPlaceholder() const
 
 QString AppBackend::channelRecipient() const
 {
-    if (!m_channelRecipientOverride.isEmpty()) {
+    if (!m_channelRecipientOverride.isNull()) {
         return m_channelRecipientOverride;
     }
 
@@ -839,11 +861,11 @@ QString AppBackend::channelRecipient() const
 
 void AppBackend::setChannelRecipient(const QString& value)
 {
-    if (value == m_channelRecipientOverride) {
+    if (!m_channelRecipientOverride.isNull() && value == m_channelRecipientOverride) {
         return;
     }
-    m_channelRecipientOverride = value;
-    emit channelChanged();
+    m_channelRecipientOverride = value.isEmpty() ? QStringLiteral("") : value;
+    emit channelRecipientChanged();
 }
 
 // ------------------------------------------------------------ config plumbing
@@ -880,7 +902,7 @@ QVariantMap AppBackend::mergedConfig(ConfigKind kind, const QString& key,
 void AppBackend::persistRecipient(ConfigKind kind, const QString& key, const QString& fieldKey,
                                   const QString& value)
 {
-    if (value.isEmpty()) {
+    if (value.isNull()) {
         return;
     }
 
@@ -985,7 +1007,7 @@ void AppBackend::openArchiveBrowser()
     dialog.exec();
 }
 
-void AppBackend::buildResult(bool archiveCreated, bool transferSucceeded,
+void AppBackend::buildResult(bool transferSucceeded,
                              const QString& transferError, bool deliverySucceeded,
                              const QString& deliveryError, const QString& shareLink,
                              const QString& archivePath)
@@ -997,10 +1019,6 @@ void AppBackend::buildResult(bool archiveCreated, bool transferSucceeded,
     details << tr("Size: %1").arg(formatSize(archiveInfo.size()));
 
     QStringList problems;
-    if (!archiveCreated) {
-        problems << tr("The archive could not be created.");
-    }
-
     if (DestinationPluginInterface* destination = currentDestination()) {
         if (transferSucceeded) {
             details << tr("Transferred with the %1 destination.").arg(destination->name());
@@ -1012,8 +1030,8 @@ void AppBackend::buildResult(bool archiveCreated, bool transferSucceeded,
         details << tr("Download link: %1").arg(shareLink);
     }
 
-    const bool passwordAttempted = m_encrypt && !m_password.isEmpty();
-    if (passwordAttempted) {
+    const bool hasPassword = m_encrypt && !m_password.isEmpty();
+    if (hasPassword && currentChannel()) {
         if (deliverySucceeded) {
             if (SendPluginInterface* channel = currentChannel()) {
                 details << tr("Password delivered via %1.").arg(channel->name());
@@ -1029,7 +1047,7 @@ void AppBackend::buildResult(bool archiveCreated, bool transferSucceeded,
     m_resultProblems = problems.join(QLatin1Char('\n'));
     m_resultTitle = problems.isEmpty() ? tr("Archive created") : tr("Archive created with problems");
     m_resultShareLink = shareLink;
-    m_resultHasPassword = passwordAttempted;
+    m_resultHasPassword = hasPassword;
     m_resultVisible = true;
     emit resultChanged();
 }
@@ -1060,18 +1078,20 @@ bool AppBackend::startArchive()
         return false;
     }
 
-    QString folder = m_destinationFolder.trimmed();
+    QString folder = m_destinationFolder;
     if (folder.isEmpty()) {
         folder = QDir::homePath();
     }
-    if (!QDir().mkpath(folder)) {
-        setStatus(tr("The folder %1 could not be created.").arg(folder));
+    QString fileName = outputFileName().trimmed();
+    const QString extension = QLatin1Char('.') + archivePlugin->defaultExtension();
+    if (fileName == QStringLiteral(".") || fileName == QStringLiteral("..")
+        || fileName.contains(QLatin1Char('/')) || fileName.contains(QLatin1Char('\\'))
+        || fileName.contains(QLatin1Char(':'))) {
+        setStatus(tr("Enter a file name without folder separators."));
         return false;
     }
-
-    QString fileName = outputFileName().trimmed();
-    if (fileName.isEmpty()) {
-        fileName = defaultArchiveName();
+    if (!fileName.endsWith(extension, Qt::CaseInsensitive)) {
+        fileName += extension;
     }
     const QString archivePath = QDir(folder).filePath(fileName);
 
@@ -1079,18 +1099,17 @@ bool AppBackend::startArchive()
     setProgress(0);
     setStatus(tr("Creating the archive..."));
 
-    const bool created = archivePlugin->createArchive(
+    const QString creationError = ArchiveOutput::create(*archivePlugin,
         paths, archivePath, useEncryption ? m_password : QString(),
         [this](int value) {
             setProgress(value);
             QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
         });
 
-    if (!created) {
+    if (!creationError.isEmpty()) {
         setBusy(false);
         setProgress(0);
-        setStatus(tr("The archive could not be created. Check that the folder is writable and "
-                     "that the input files still exist."));
+        setStatus(creationError);
         return false;
     }
 
@@ -1112,10 +1131,7 @@ bool AppBackend::startArchive()
             const QString value = destination->configKey() == QStringLiteral("local_folder")
                 ? QFileInfo(archivePath).absolutePath()
                 : destinationTarget().trimmed();
-            if (!value.isEmpty()) {
-                config.insert(target->key, value);
-                persistRecipient(ConfigKind::Destination, destination->configKey(), target->key, value);
-            }
+            config.insert(target->key, value);
         }
 
         QString validationError;
@@ -1123,6 +1139,10 @@ bool AppBackend::startArchive()
             transferSucceeded = false;
             transferError = tr("%1 is not configured: %2").arg(destination->name(), validationError);
         } else {
+            if (const ConfigField* target = schemaRecipientField(schema)) {
+                persistRecipient(ConfigKind::Destination, destination->configKey(), target->key,
+                                 config.value(target->key).toString());
+            }
             QString message;
             transferSucceeded = destination->transferArchive(
                 archivePath, config,
@@ -1158,10 +1178,7 @@ bool AppBackend::startArchive()
             const ConfigSchema schema = channel->configSchema();
             if (const ConfigField* recipient = schemaRecipientField(schema)) {
                 const QString value = channelRecipient().trimmed();
-                if (!value.isEmpty()) {
-                    config.insert(recipient->key, value);
-                    persistRecipient(ConfigKind::Send, channel->configKey(), recipient->key, value);
-                }
+                config.insert(recipient->key, value);
             }
             config.insert(QStringLiteral("shareLink"), shareLink);
 
@@ -1170,6 +1187,10 @@ bool AppBackend::startArchive()
                 deliverySucceeded = false;
                 deliveryError = tr("%1 is not configured: %2").arg(channel->name(), validationError);
             } else {
+                if (const ConfigField* recipient = schemaRecipientField(schema)) {
+                    persistRecipient(ConfigKind::Send, channel->configKey(), recipient->key,
+                                     config.value(recipient->key).toString());
+                }
                 bool sent = false;
                 QString message;
                 channel->send(m_password, config, [&sent, &message](bool ok, QString text) {
@@ -1189,7 +1210,7 @@ bool AppBackend::startArchive()
     setBusy(false);
     setProgress(0);
     setStatus(QString());
-    buildResult(created, transferSucceeded, transferError, deliverySucceeded, deliveryError,
+    buildResult(transferSucceeded, transferError, deliverySucceeded, deliveryError,
                 shareLink, archivePath);
     return true;
 }
@@ -1326,8 +1347,7 @@ QString AppBackend::saveProfileValues(bool sendMode, const QString& key, const Q
     }
 
     UserConfig::saveProfile(kind, key, name, merged);
-    emit destinationChanged();
-    emit channelChanged();
+    syncActiveProfile(sendMode, key);
     return QString();
 }
 
@@ -1343,44 +1363,26 @@ QString AppBackend::createProfile(bool sendMode, const QString& key, const QStri
         return tr("A profile named \"%1\" already exists.").arg(trimmed);
     }
 
-    // A recipient or target typed in the main window is not saved yet; store it
-    // first so the copied profile really contains what the user sees.
-    if (sendMode) {
-        for (SendPluginInterface* plugin : m_sendPlugins) {
-            if (plugin->configKey() != key) {
-                continue;
-            }
-            const ConfigSchema schema = plugin->configSchema();
-            if (const ConfigField* recipient = schemaRecipientField(schema)) {
-                persistRecipient(ConfigKind::Send, key, recipient->key, m_channelRecipientOverride);
-            }
-            break;
-        }
-    } else {
-        for (DestinationPluginInterface* plugin : m_destinationPlugins) {
-            if (plugin->configKey() != key) {
-                continue;
-            }
-            const ConfigSchema schema = plugin->configSchema();
-            if (const ConfigField* target = schemaRecipientField(schema)) {
-                persistRecipient(ConfigKind::Destination, key, target->key, m_destinationTargetOverride);
-            }
-            break;
-        }
-    }
-
     QVariantMap values = mergedConfig(kind, key, copyFrom);
-    UserConfig::saveProfile(kind, key, trimmed, values);
-
-    if (sendMode) {
-        refreshChannelProfiles();
-        m_channelProfile = trimmed;
-        emit channelChanged();
-    } else {
-        refreshDestinationProfiles();
-        m_destinationProfile = trimmed;
-        emit destinationChanged();
+    if (sendMode && currentChannel() && currentChannel()->configKey() == key
+        && copyFrom == m_channelProfile && !m_channelRecipientOverride.isNull()) {
+        const ConfigSchema schema = currentChannel()->configSchema();
+        if (const ConfigField* recipient = schemaRecipientField(schema)) {
+            persistRecipient(kind, key, recipient->key, m_channelRecipientOverride);
+            values.insert(recipient->key, m_channelRecipientOverride);
+        }
     }
+    if (!sendMode && key == m_destinationKey && copyFrom == m_destinationProfile
+        && !m_destinationTargetOverride.isNull()) {
+        const ConfigSchema schema = currentDestination()->configSchema();
+        if (const ConfigField* target = schemaRecipientField(schema)) {
+            persistRecipient(kind, key, target->key, m_destinationTargetOverride);
+            values.insert(target->key, m_destinationTargetOverride);
+        }
+    }
+
+    UserConfig::saveProfile(kind, key, trimmed, values);
+    syncActiveProfile(sendMode, key);
     return QString();
 }
 
@@ -1400,16 +1402,7 @@ QString AppBackend::renameProfile(bool sendMode, const QString& key, const QStri
     }
 
     UserConfig::renameProfile(kind, key, from, trimmed);
-
-    if (sendMode) {
-        refreshChannelProfiles();
-        m_channelProfile = trimmed;
-        emit channelChanged();
-    } else {
-        refreshDestinationProfiles();
-        m_destinationProfile = trimmed;
-        emit destinationChanged();
-    }
+    syncActiveProfile(sendMode, key);
     return QString();
 }
 
@@ -1421,31 +1414,37 @@ QString AppBackend::deleteProfile(bool sendMode, const QString& key, const QStri
     }
 
     UserConfig::deleteProfile(kind, key, name);
-
-    if (sendMode) {
-        m_channelProfile.clear();
-        refreshChannelProfiles();
-        emit channelChanged();
-    } else {
-        m_destinationProfile.clear();
-        refreshDestinationProfiles();
-        emit destinationChanged();
-    }
+    syncActiveProfile(sendMode, key);
     return QString();
 }
 
 void AppBackend::selectProfile(bool sendMode, const QString& key, const QString& name)
 {
     const ConfigKind kind = sendMode ? ConfigKind::Send : ConfigKind::Destination;
-    UserConfig::setActiveProfile(kind, key, name);
-
-    if (sendMode) {
-        m_channelProfile = name;
-        refreshChannelProfiles();
-        emit channelChanged();
+    if (sendMode && currentChannel() && currentChannel()->configKey() == key) {
+        setChannelProfile(name);
+    } else if (!sendMode && key == m_destinationKey) {
+        setDestinationProfile(name);
     } else {
-        m_destinationProfile = name;
-        refreshDestinationProfiles();
+        UserConfig::setActiveProfile(kind, key, name);
+    }
+}
+
+void AppBackend::syncActiveProfile(bool sendMode, const QString& key)
+{
+    if (sendMode && currentChannel() && currentChannel()->configKey() == key) {
+        m_channelProfile = storedProfileName(ConfigKind::Send, key);
+        m_channelRecipientOverride.clear();
+        emit channelChanged();
+    } else if (!sendMode && key == m_destinationKey) {
+        m_destinationProfile = storedProfileName(ConfigKind::Destination, key);
+        m_destinationTargetOverride.clear();
+        const QString folder = currentDestination()->suggestedLocalSaveFolder(
+            mergedConfig(ConfigKind::Destination, key, m_destinationProfile));
+        if (!folder.isEmpty()) {
+            m_destinationFolder = folder;
+            emit outputChanged();
+        }
         emit destinationChanged();
     }
 }

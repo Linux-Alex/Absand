@@ -787,29 +787,40 @@ private slots:
         QVERIFY(temp.isValid());
         UserConfig::setConfigRootOverrideForTests(temp.path());
 
-        const QString input = writeFile(temp.filePath("report.txt"), "quarterly numbers");
+        const QString inputName = QString::fromUtf8("report #100% \xC4\x8D.txt");
+        const QString input = writeFile(temp.filePath(inputName), "quarterly numbers");
         QVERIFY(!input.isEmpty());
 
         AppBackend backend;
-        backend.addFiles({ input });
+        QVERIFY(backend.encrypt());
+        backend.addLocalUrls({ QUrl::fromLocalFile(input) });
         QCOMPARE(backend.inputCount(), 1);
-        QVERIFY(backend.inputSummary().contains("quarterly") || backend.inputSummary().contains("report"));
+        QVERIFY(backend.inputSummary().contains("1"));
 
         const QString outputFolder = temp.filePath("output");
         backend.setDestinationFolder(outputFolder);
-        backend.setEncrypt(false);
-
+        backend.setOutputFileName("dispatch");
         QVERIFY(backend.startArchive());
         QVERIFY(!backend.busy());
 
-        const QStringList created = QDir(outputFolder).entryList(QDir::Files);
-        QVERIFY(!created.isEmpty());
-        QVERIFY(created.first().endsWith(".zip"));
-
+        const QString output = QDir(outputFolder).filePath("dispatch.zip");
+        QCOMPARE(readZipEntry(output, inputName), QByteArray());
+        QCOMPARE(readZipEntry(output, inputName, backend.password().toUtf8()),
+                 QByteArray("quarterly numbers"));
         QVERIFY(backend.resultVisible());
-        QVERIFY(backend.resultDetails().contains(created.first()));
+        QVERIFY(backend.resultDetails().contains("dispatch.zip"));
         QVERIFY(backend.resultShareLink().isEmpty());
         backend.dismissResult();
+
+        backend.setPassword("a different password");
+        QVERIFY(!backend.startArchive());
+        QCOMPARE(readZipEntry(output, inputName, "a different password"), QByteArray());
+
+        backend.clearFiles();
+        backend.addFiles({ temp.path() });
+        backend.setDestinationFolder(temp.filePath("new/nested/folder"));
+        QVERIFY(!backend.startArchive());
+        QVERIFY(!QFileInfo::exists(temp.filePath("new")));
 
         UserConfig::clearConfigRootOverrideForTests();
     }
@@ -853,6 +864,19 @@ private slots:
 
         backend.setChannelProfile(QStringLiteral("private"));
         QCOMPARE(backend.channelRecipient(), QString("private@example.com"));
+
+        // Editing another plugin's profiles must not change this channel or
+        // persist its recipient into the other plugin.
+        backend.setChannelRecipient(QStringLiteral("new@example.com"));
+        QCOMPARE(backend.createProfile(true, QStringLiteral("sms"), QStringLiteral("work"),
+                                       UserConfig::defaultProfileName()), QString());
+        QCOMPARE(backend.channelProfile(), QString("private"));
+        QCOMPARE(backend.channelRecipient(), QString("new@example.com"));
+        backend.setChannelRecipient(QStringLiteral(""));
+        QVERIFY(backend.channelRecipient().isEmpty());
+        backend.setChannelProfile(QStringLiteral("work"));
+        backend.setChannelProfile(QStringLiteral("private"));
+        QVERIFY(backend.channelRecipient().isEmpty());
 
         // Deleting is allowed while another profile remains.
         QCOMPARE(backend.deleteProfile(true, QStringLiteral("email"), QStringLiteral("private")), QString());

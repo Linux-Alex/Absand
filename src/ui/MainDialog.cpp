@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
+#include "core/ArchiveOutput.h"
+
 #include "MainDialog.h"
 #include "ui_MainDialog.h"
 #include "ui/FileDropListWidget.h"
@@ -866,7 +868,7 @@ void MainDialog::generateRandomPassword()
     password.reserve(PASSWORD_LENGTH);
     
     for (int i = 0; i < PASSWORD_LENGTH; ++i) {
-        int index = QRandomGenerator::securelySeeded().bounded(charset.length());
+        int index = QRandomGenerator::system()->bounded(static_cast<int>(charset.length()));
         password.append(charset[index]);
     }
     
@@ -896,13 +898,12 @@ void MainDialog::onEncryptionCheckboxChanged(bool checked)
     updateEncryptionControls();
 }
 
-bool MainDialog::createArchive(const QString& outputPath, bool encrypt, const QString& password)
+QString MainDialog::createArchive(const QString& outputPath, bool encrypt, const QString& password)
 {
     // Get the selected archive plugin
     ArchivePluginInterface* plugin = ui->formatCombo->currentData().value<ArchivePluginInterface*>();
     if (!plugin) {
-        showError(tr("No archive plugin is available."));
-        return false;
+        return tr("No archive plugin is available.");
     }
 
     qDebug() << "Using plugin:" << plugin->name() << "to create archive:" << outputPath;
@@ -919,7 +920,7 @@ bool MainDialog::createArchive(const QString& outputPath, bool encrypt, const QS
     progress.setWindowFlag(Qt::WindowCloseButtonHint, false);
     progress.setValue(0);
 
-    const bool created = plugin->createArchive(
+    const QString error = ArchiveOutput::create(*plugin,
         m_inputPaths, outputPath, encrypt ? password : QString(),
         [&progress](int value) {
             progress.setValue(qBound(0, value, 100));
@@ -927,7 +928,7 @@ bool MainDialog::createArchive(const QString& outputPath, bool encrypt, const QS
         });
 
     progress.close();
-    return created;
+    return error;
 }
 
 bool MainDialog::transferArchiveIfNeeded(const QString& archivePath, QString* errorMessage,
@@ -1133,43 +1134,16 @@ void MainDialog::onArchiveButtonClicked()
         return;
     }
 
-    bool useEncryption = ui->encryptCheckbox->isChecked();
+    const bool useEncryption = ui->encryptCheckbox->isChecked();
     const QString password = ui->passwordEdit->text();
 
     if (useEncryption && !plugin->supportsPassword()) {
-        QMessageBox::warning(this, tr("Encryption Not Supported"),
-            tr("%1 does not support encryption.\n\n"
-               "The archive will be created WITHOUT encryption.\n\n"
-               "Use the ZIP or 7z format for encrypted archives.")
-                .arg(plugin->name()));
-        useEncryption = false;
+        showError(tr("Select ZIP or 7z to create an encrypted archive."));
+        return;
     }
 
     if (useEncryption && password.isEmpty()) {
         showError(tr("Please set a password for encryption."));
-        return;
-    }
-
-    if (useEncryption) {
-        QMessageBox confirmBox(this);
-        confirmBox.setWindowTitle(tr("Confirm Encryption"));
-        confirmBox.setIcon(QMessageBox::Question);
-        confirmBox.setText(tr("Encrypt the archive with %1?\n\nPassword: %2")
-                               .arg(ui->encryptionCombo->currentText(), password));
-        confirmBox.setStandardButtons(QMessageBox::Yes | QMessageBox::No);
-        confirmBox.setDefaultButton(QMessageBox::Yes);
-
-        if (confirmBox.exec() != QMessageBox::Yes) {
-            return;
-        }
-    }
-
-    // The archive is always written to a real folder first; a destination plugin
-    // (network share, FTP, SFTP) transfers it afterwards.
-    const QFileInfo destinationInfo(destPath);
-    const QString destinationFolder = destinationInfo.absolutePath();
-    if (destinationFolder.isEmpty() || !QDir().mkpath(destinationFolder)) {
-        showError(tr("The folder %1 does not exist and could not be created.").arg(destinationFolder));
         return;
     }
 
@@ -1186,15 +1160,13 @@ void MainDialog::onArchiveButtonClicked()
     // the work is finished.
     m_busy = true;
 
-    const bool success = createArchive(destPath, useEncryption, password);
+    const QString creationError = createArchive(destPath, useEncryption, password);
 
-    if (!success) {
+    if (!creationError.isEmpty()) {
         m_busy = false;
         ui->archiveButton->setEnabled(true);
         ui->archiveButton->setText(idleButtonText);
-        showError(tr("The archive could not be created.\n\n"
-                     "Check that the destination folder is writable and that the "
-                     "input files are still available."));
+        showError(creationError);
         return;
     }
 

@@ -78,7 +78,7 @@ Kirigami.ScrollablePage {
         id: openDialog
         title: qsTr("Open archive")
         nameFilters: [ qsTr("Archives (*.7z *.zip)"), qsTr("All files (*)") ]
-        onAccepted: page.openPath(selectedFile.toString().replace("file://", ""))
+        onAccepted: page.openPath(Backend.localPath(selectedFile))
     }
 
     FileDialog {
@@ -86,7 +86,7 @@ Kirigami.ScrollablePage {
         title: qsTr("Select files to add")
         fileMode: FileDialog.OpenFiles
         onAccepted: {
-            page.message = Browser.addFiles(selectedFiles);
+            page.message = Browser.addFiles(selectedFiles.map(url => Backend.localPath(url)));
             page.clearSelection();
         }
     }
@@ -96,7 +96,7 @@ Kirigami.ScrollablePage {
         title: qsTr("Choose the extraction folder")
         onAccepted: {
             page.message = Browser.extractPaths(page.selectedPaths,
-                                                selectedFolder.toString().replace("file://", ""));
+                                                Backend.localPath(selectedFolder));
         }
     }
 
